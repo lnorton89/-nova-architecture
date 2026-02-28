@@ -2,6 +2,10 @@
   "name": "nova-architecture",
   "type": "module",
   "version": "0.0.1",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lnorton89/-nova-architecture.git"
+  },
   "scripts": {
     "dev": "astro dev --port 23542",
     "build": "astro build",
