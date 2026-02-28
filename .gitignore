@@ -50,3 +50,6 @@ tests/__screenshots__/
 
 # OS files
 Thumbs.db
+
+# Local Netlify folder
+.netlify

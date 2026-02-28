@@ -14,7 +14,9 @@
     "test": "playwright test",
     "test:compare": "tsx scripts/compare.ts",
     "test:visual": "playwright test tests/visual-regression.spec.ts",
-    "test:comparison": "playwright test tests/comparison.spec.ts"
+    "test:comparison": "playwright test tests/comparison.spec.ts",
+    "deploy": "netlify deploy --prod --dir dist",
+    "deploy:draft": "netlify deploy --dir dist"
   },
   "dependencies": {
     "@astrojs/mdx": "^4.3.13",
