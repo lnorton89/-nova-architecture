@@ -1,0 +1,21 @@
+---
+title: Roadmap
+order: 15
+---
+
+## Roadmap
+
+| Feature | Priority | Notes |
+|---|---|---|
+| Nova web UI (React + Vite) | High | Consumes adapter-http WebSocket |
+| Voice control (Whisper local STT) | High | Run whisper.cpp in Docker as a nova-adapter-voice service |
+| Security cameras (Frigate NVR) | High | Frigate publishes MQTT events natively — easy integration |
+| Climate / HVAC control | Medium | New domain following the established pattern |
+| Energy monitoring (Shelly EM) | Medium | Shelly speaks MQTT natively |
+| Door locks (Z-Wave via Zwave-JS) | Medium | Zwave-JS also has native MQTT integration |
+| Mobile app (React Native) | Low | Consumes adapter-http REST + WebSocket |
+| Presence detection (RSSI BLE) | Medium | nova-adapter-bt can scan for known devices |
+| Plug-in system for providers | Medium | Allow community-contributed device drivers |
+| Multi-site federation | Low | MQTT bridge between two Nova instances |
+| AI scene generation | Low | LLM prompt → scene config via the REST API |
+| Predictive automations | Low | Learn patterns from event logs, suggest rules |

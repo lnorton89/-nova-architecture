@@ -1,0 +1,12 @@
+---
+title: Nova - Home Automation Stack
+description: Architecture Overview
+---
+
+# Nova — Home Automation Stack
+
+## Architecture Overview
+
+Nova is a modular, Node.js-based home automation stack running on Docker. The guiding philosophy is **radical separation of concerns**: every service does exactly one job, communicates exclusively through an MQTT message bus, and has zero direct knowledge of its siblings. Services are independently deployable, testable, and replaceable.
+
+This document is the canonical reference for the full Nova architecture. It covers service hierarchy, inter-service communication contracts, configuration conventions, Docker deployment layout, security posture, and development workflow.

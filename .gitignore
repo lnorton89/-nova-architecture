@@ -1,0 +1,52 @@
+# Build output
+dist/
+
+# Generated types
+.astro/
+
+# Dependencies
+node_modules/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment variables
+.env
+.env.production
+.env.local
+.env.*.local
+
+# macOS-specific files
+.DS_Store
+
+# JetBrains IDE files
+.idea/
+
+# VS Code
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+
+# Playwright
+playwright-report/
+test-results/
+playwright/.cache/
+
+# Test screenshots and artifacts
+tests/__screenshots__/
+
+# TypeScript cache
+*.tsbuildinfo
+
+# Editor directories and files
+*.swp
+*.swo
+*~
+
+# OS files
+Thumbs.db

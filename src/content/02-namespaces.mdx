@@ -1,0 +1,18 @@
+---
+title: Namespace Conventions
+order: 2
+---
+
+## Namespace Conventions
+
+| Scope | Pattern | Example |
+|---|---|---|
+| Docker services | `nova-{name}` | `nova-music-provider` |
+| Docker network | `nova-net` | — |
+| npm packages | `@nova/{name}` | `@nova/common` |
+| MQTT cmd topics | `nova/v1/cmd/{domain}/{action}` | `nova/v1/cmd/music/play` |
+| MQTT evt topics | `nova/v1/evt/{domain}/{event}` | `nova/v1/evt/music/playing` |
+| Redis state keys | `nova:state:{domain}:{entity}:{id}` | `nova:state:music:zone:kitchen` |
+| Redis config keys | `nova:config:{domain}:{key}` | `nova:config:lighting:scenes` |
+| Config file paths | `/etc/nova/{service}.yaml` | `/etc/nova/orchestrator.yaml` |
+| Log service IDs | `nova.{service}` | `nova.music-provider` |

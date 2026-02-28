@@ -1,0 +1,17 @@
+---
+export interface Props {
+  title?: string;
+  package?: string;
+  description?: string;
+  domain?: 'music' | 'lighting' | 'control' | 'infra' | 'gateway' | 'orch';
+  href?: string;
+}
+
+const { title, package: pkg, description, domain = 'control', href } = Astro.props;
+---
+
+<a href={href} class="dia-card {domain}" {href ? { role: 'link' } : {}}>
+  {title && <div class="dia-card-name">{title}</div>}
+  {pkg && <div class="dia-card-pkg">{pkg}</div>}
+  {description && <div class="dia-card-desc">{description}</div>}
+</a>

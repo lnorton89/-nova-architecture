@@ -1,0 +1,18 @@
+---
+title: Design Principles
+order: 1
+---
+
+## Design Principles
+
+**Event-driven over request-driven.** Services publish facts about what has happened and subscribe to commands they are responsible for acting on. There are no service-to-service HTTP calls in the core stack — all coupling is mediated by MQTT topics.
+
+**The bus is the API.** The MQTT topic schema is the single most important interface in the system. Everything else — HTTP adapters, BLE adapters, HomeKit bridges — is a translation layer that ultimately produces MQTT messages in a canonical envelope.
+
+**State is centralized, logic is distributed.** A Redis-backed state store holds the current system snapshot. Services are stateless workers; they read from Redis when they need context and emit events when state changes. No service asks another service what state it is in.
+
+**Config is data, not code.** Automation rules, zone definitions, scene presets, device registries, and capability maps live as YAML files mounted as Docker volumes. You never rebuild a container image to change behavior.
+
+**Fail gracefully, fail loudly.** Services that lose MQTT connectivity retry with exponential backoff and jitter. Malformed commands are rejected at the gateway before touching the bus. All errors are structured JSON logs shipped to a central aggregator (Loki). Prometheus metrics give you visibility into queue depths, latency, and error rates.
+
+**Versioned contracts.** MQTT topics, REST routes, and Redis key schemas are versioned from day one (`nova/v1/`). This allows breaking changes to be introduced in parallel namespaces without disrupting existing services.

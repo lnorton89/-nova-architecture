@@ -1,0 +1,88 @@
+---
+title: Lighting Domain
+order: 5
+---
+
+## Lighting Domain
+
+### @nova/lighting-provider
+
+**Responsibility:** Translate abstract lighting commands into device-specific API calls. Maintain a registry of known devices and their capabilities. No knowledge of zones, scenes, or schedules.
+
+**Device integrations:**
+
+*Philips Hue* — `node-hue-api` v5. Connects to the Hue Bridge via local LAN using the V2 REST API (not cloud, not the older V1). Supports color (XY color space), color temperature (1000–6500K), brightness, and per-light transition times. Bridge discovered via mDNS (`_hue._tcp`) or static IP in config. Supports both light groups and individual lights.
+
+*WLED* — Direct HTTP REST and WebSocket API. Full support for WLED's effect library (100+ built-in effects). WebSocket used for latency-sensitive real-time control (beat-reactive, game modes). Presets can be loaded by ID for instant scene switching.
+
+*Zigbee2MQTT* — Subscribes to `zigbee2mqtt/{friendly_name}` topics for state and publishes to `zigbee2mqtt/{friendly_name}/set` for control. This integration gives Nova access to the entire Zigbee device ecosystem: IKEA TRÅDFRI, Aqara, Sonoff, Sengled, Tuya Zigbee, etc. Requires a Zigbee coordinator (CC2652 USB stick recommended) and the `nova-zigbee2mqtt` container.
+
+*ESPHome* — Native API (protobuf) or HTTP REST. Best for custom LED strips built on ESP32/ESP8266. The native API uses long-lived TCP connections with push updates — very low latency.
+
+*Tuya (local)* — `tuyapi` for local LAN control without cloud dependency. Requires extracting the local key from the Tuya app (one-time process). Works for smart bulbs, LED strips, and plugs from dozens of Tuya-based brands.
+
+*Govee (local BLE)* — `@abandonware/noble` for direct BLE control of Govee lights that support local control. Avoids their cloud API entirely.
+
+**Device registry** (`/etc/nova/lights.yaml`, hot-reloaded on change via `chokidar`):
+
+```yaml
+devices:
+  kitchen_ceiling:
+    label: "Kitchen Ceiling"
+    type: hue
+    bridge_ip: 192.168.1.10
+    light_id: 3
+    capabilities: [brightness, color_temp]
+    color_temp_range: [2000, 6500]
+
+  living_wled:
+    label: "Living Room LED Strip"
+    type: wled
+    host: 192.168.1.55
+    capabilities: [brightness, rgb, effects]
+
+  bedroom_strip:
+    label: "Bedroom Headboard Strip"
+    type: zigbee2mqtt
+    ieee: "0x00158d0004123456"
+    friendly_name: "bedroom_headboard"
+    capabilities: [brightness, rgb, color_temp]
+```
+
+**Subscribes to:** `nova/v1/cmd/lighting/device/#`
+**Publishes to:** `nova/v1/evt/lighting/device/{id}`
+
+### @nova/lighting-router
+
+**Responsibility:** Manage lighting zones, scenes, and time-based effects. Translate high-level intent (activate scene "evening" in zone "living_room") into device-level commands dispatched through the provider.
+
+A **zone** is a named collection of device IDs. A **scene** is a named target state for any number of devices, including transition timing. Both are persisted in Redis and can be created or modified at runtime via the API without restarting anything.
+
+**Scene format** (stored in Redis as `nova:config:lighting:scenes:{name}`):
+
+```json
+{
+  "name": "evening",
+  "label": "Evening",
+  "devices": {
+    "kitchen_ceiling": { "brightness": 45, "color_temp": 2700, "transition_ms": 2000 },
+    "living_wled":     { "brightness": 60, "rgb": [255, 130, 30], "transition_ms": 2000 },
+    "bedroom_strip":   { "brightness": 20, "color_temp": 2200, "transition_ms": 3000 }
+  }
+}
+```
+
+**Built-in effects:**
+
+*Sunrise* — Gradually increases brightness from 0→100% and shifts color temperature from 1800K→5500K over a configurable duration (default: 30 minutes). Designed to work with the orchestrator's cron trigger for natural wake-up.
+
+*Circadian* — Continuously adjusts color temperature throughout the day based on a configurable curve anchored to local sunrise/sunset. Warm at dawn, cool and bright at noon, warm again at dusk. Runs as a background loop within the router. Can be applied per-zone independently.
+
+*Music reactive* — Subscribes to `nova/v1/evt/music/beat` and pulses device brightness or shifts hue in sync with detected beats. Configurable: pulse intensity, color palette, zone-specific behavior.
+
+*Presence-based dimming* — Listens for presence events (`nova/v1/evt/presence/{zone}`). If no presence is detected in a zone for a configurable idle timeout, dims lights to a configurable level. Returns to previous state on presence detection. Works with BLE presence (phone proximity) or motion sensors via Zigbee2MQTT.
+
+*Strobe / party* — Rapid color cycling with configurable BPM. For when you want to annoy the neighbors.
+
+**Subscribes to:** `nova/v1/cmd/lighting/#`, `nova/v1/evt/music/beat`, `nova/v1/evt/presence/#`, `nova/v1/evt/env/sunrise`, `nova/v1/evt/env/sunset`
+**Publishes to:** `nova/v1/evt/lighting/zone/{zone}`, `nova/v1/evt/lighting/scene`

@@ -1,0 +1,162 @@
+---
+import { X } from '@lucide/astro';
+
+const COLORS = ['r', 'o', 'y', 'g', 'b', 'i', 'v'] as const;
+type ColorClass = typeof COLORS[number];
+---
+
+<nav class="sidebar" id="sidebar">
+  <div class="sb-header">
+    Navigation
+    <button class="sb-close" onclick="closeSidebar()" aria-label="Close navigation">
+      <X size="14" />
+    </button>
+  </div>
+  
+  <div id="nav-tree">
+    <!-- Navigation will be populated by JavaScript -->
+  </div>
+  
+  <div class="sidebar-footer">
+    nova / arch v2.0 · built with Astro
+  </div>
+</nav>
+
+<script>
+  interface NavItem {
+    id: string;
+    text: string;
+    depth: number;
+    color?: ColorClass;
+  }
+
+  const COLORS = ['r', 'o', 'y', 'g', 'b', 'i', 'v'] as const;
+  
+  function slugify(text: string): string {
+    return text
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .trim();
+  }
+
+  function buildNavigation() {
+    const navTree = document.getElementById('nav-tree');
+    if (!navTree) return;
+
+    const content = document.getElementById('preview-content');
+    if (!content) return;
+
+    const headings = Array.from(content.querySelectorAll('h1, h2, h3'));
+    const navItems: NavItem[] = [];
+    let h2Count = 0;
+    let currentColorIndex = 0;
+
+    headings.forEach((heading) => {
+      const tag = heading.tagName.toLowerCase();
+      const text = heading.textContent?.replace(/^[›>–\-# ]+/, '').trim() || '';
+      
+      // Generate ID if not present
+      if (!heading.id) {
+        heading.id = slugify(text);
+      }
+
+      if (tag === 'h1') {
+        h2Count = 0;
+        currentColorIndex = 0;
+        return;
+      }
+
+      if (tag === 'h2') {
+        const color = COLORS[h2Count % COLORS.length];
+        h2Count++;
+        navItems.push({
+          id: heading.id,
+          text,
+          depth: 2,
+          color: color as ColorClass,
+        });
+      } else if (tag === 'h3') {
+        navItems.push({
+          id: heading.id,
+          text,
+          depth: 3,
+          color: COLORS[(h2Count - 1) % COLORS.length] as ColorClass,
+        });
+      }
+    });
+
+    // Render navigation with original class names
+    navTree.innerHTML = navItems
+      .map(
+        (item) => `
+          <div 
+            class="nav-a ${item.depth === 3 ? 'h3' : ''}" 
+            data-id="${item.id}"
+            data-domain="${item.color || ''}"
+          >
+            <span class="nav-pip"></span>
+            ${item.text}
+          </div>
+        `
+      )
+      .join('');
+
+    // Add click handlers
+    navTree.querySelectorAll('.nav-a').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        const targetId = (link as HTMLElement).dataset.id;
+        const targetEl = document.getElementById(targetId || '');
+        
+        if (targetEl) {
+          const scrollEl = document.getElementById('preview-scroll');
+          scrollEl?.scrollTo({
+            top: targetEl.offsetTop - 80,
+            behavior: 'smooth',
+          });
+          
+          // Close sidebar on mobile
+          if (window.innerWidth <= 768) {
+            (window as any).closeSidebar();
+          }
+        }
+      });
+    });
+
+    // Update active state on scroll
+    const scrollEl = document.getElementById('preview-scroll');
+    
+    function updateNav() {
+      const links = navTree.querySelectorAll('.nav-a[data-id]');
+      if (!links.length) return;
+      
+      const top = scrollEl?.scrollTop || 0;
+      let activeLink = links[0];
+      
+      links.forEach((link) => {
+        const el = document.getElementById((link as HTMLElement).dataset.id || '');
+        if (el && el.offsetTop <= top + 90) {
+          activeLink = link;
+        }
+      });
+      
+      links.forEach((l) => l.classList.remove('active'));
+      activeLink?.classList.add('active');
+    }
+
+    scrollEl?.addEventListener('scroll', updateNav, { passive: true });
+    setTimeout(updateNav, 100);
+  }
+
+  // Build navigation when DOM is ready
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', buildNavigation);
+  } else {
+    buildNavigation();
+  }
+
+  // Rebuild when content might have changed
+  setTimeout(buildNavigation, 200);
+</script>

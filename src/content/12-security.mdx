@@ -1,0 +1,20 @@
+---
+title: Security
+order: 12
+---
+
+## Security Posture
+
+**Network isolation.** All Nova services communicate within `nova-net`. The only external-facing surface is `nova-adapter-http` on port 7000. The MQTT broker, Redis, and all domain services are unreachable from outside the Docker network.
+
+**MQTT authentication and ACLs.** Every service has its own credentials. ACLs in Mosquitto's `acl` file restrict each service to the minimum required publish/subscribe permissions. The gateway is the only service with broad publish rights to `nova/v1/cmd/#`.
+
+**Gateway as sole enforcer.** No adapter can bypass the gateway to publish commands directly to MQTT — MQTT ACLs prevent it. All authorization logic lives in exactly one place. This is the most important security invariant in the system.
+
+**External remote access.** Do not expose any Nova port to the public internet. The recommended approach is a **WireGuard VPN** to your home network. WireGuard is fast, audited, and trivial to set up. The Nova web UI becomes accessible on `http://nova.home:7000` for any connected device. Alternatively, **Cloudflare Tunnel** (zero config, no port forwarding) with `cloudflared` proxying to the HTTP adapter.
+
+**HTTPS.** Even on the local network, serve the HTTP adapter behind **Caddy** with automatic TLS using a local CA (`mkcert`). This prevents token sniffing on shared WiFi and gets you HTTP/2 for free.
+
+**Secrets.** API keys (Spotify, etc.) and JWT secrets are environment variables injected at runtime. Never in Docker images. Use `.env` for local dev (git-ignored). Use Docker secrets or a secrets manager like Vault in production.
+
+**Container hardening.** All containers run as non-root users (specified in Dockerfiles). Only the BLE adapter requires `privileged` — keep it minimal and consider running it as a systemd service on the host instead.

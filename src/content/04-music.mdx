@@ -1,0 +1,117 @@
+---
+title: Music Domain
+order: 4
+---
+
+## Music Domain
+
+### @nova/music-provider
+
+**Responsibility:** Resolve a playback intent into a streamable audio endpoint. Nothing else. No knowledge of zones, speakers, volume, or output devices.
+
+The provider is a source multiplexer. It maintains connections to multiple audio sources and exposes a unified stream resolution interface via MQTT.
+
+**Source integrations:**
+
+*Spotify* — `spotify-web-api-node` handles OAuth2 PKCE and token refresh. Nova does not stream Spotify audio directly via the API (against ToS). Instead, `librespot` runs as a companion process — it's a Rust-based open-source Spotify client that logs in and exposes a local PCM or HTTP stream. The provider manages the librespot process and translates Spotify URIs into stream URLs.
+
+*YouTube Music / YouTube* — `play-dl` resolves video and playlist URLs to audio-only streams. Uses `yt-dlp` (spawned as a child process) for reliable extraction. Format preference: opus/webm at 160kbps for lowest CPU decode cost. Playlist resolution returns a track queue, not a single stream.
+
+*SoundCloud* — `play-dl` also handles SoundCloud. Extracts direct HLS stream URLs from track and playlist pages. Respects SoundCloud's rate limits with a request queue and exponential backoff.
+
+*Local library* — `music-metadata` scans a mounted volume (`/music`) for FLAC, MP3, AAC, ALAC, and OGG files. Builds an in-memory index with full tag metadata. Index is refreshed on `SIGHUP` or on a configurable schedule (default: every 6 hours). Files are served via a Fastify HTTP server with range-request support (essential for seeking in FLAC files). The server supports transcoding to MP3 on-the-fly via `fluent-ffmpeg` for clients that don't support FLAC.
+
+*Radio streams* — HTTP/ICY stream proxy. The provider can act as a passthrough for internet radio HLS/ICY streams, buffering and re-serving them on the local network with consistent URL format.
+
+**Output event** — Published to `nova/v1/evt/music/stream`:
+
+```json
+{
+  "streamUrl": "http://nova-music-provider:7001/stream/abc123",
+  "format": "audio/mpeg",
+  "bitrate": 320,
+  "duration": 243,
+  "seekable": true,
+  "source": "local",
+  "meta": {
+    "title": "Take Five",
+    "artist": "Dave Brubeck Quartet",
+    "album": "Time Out",
+    "year": 1959,
+    "albumArt": "http://nova-music-provider:7001/art/abc123",
+    "trackNumber": 2
+  },
+  "queue": {
+    "position": 2,
+    "total": 12,
+    "nextTrack": { "title": "...", "artist": "..." }
+  }
+}
+```
+
+**Beat detection** — An optional companion module (enabled via config) uses `meyda` to analyze the audio stream in real-time and publish beat/tempo events to `nova/v1/evt/music/beat`. The lighting router subscribes to these for music-reactive lighting effects.
+
+**Subscribes to:** `nova/v1/cmd/music/resolve`, `nova/v1/cmd/music/queue`
+**Publishes to:** `nova/v1/evt/music/stream`, `nova/v1/evt/music/beat`, `nova/v1/evt/music/meta`
+
+### @nova/music-router
+
+**Responsibility:** Route audio streams to physical output zones and manage per-zone playback state.
+
+The router is the conductor. It knows about zones, output devices, grouping, and volume control — but is completely agnostic about audio sources.
+
+**Zone model** (defined in `/etc/nova/music-zones.yaml`):
+
+```yaml
+zones:
+  kitchen:
+    label: "Kitchen"
+    devices:
+      - type: snapcast
+        client_id: "aa:bb:cc:dd:ee:ff"
+    default_volume: 45
+
+  living_room:
+    label: "Living Room"
+    devices:
+      - type: sonos
+        uuid: "RINCON_B8E9375B51BC01400"
+      - type: snapcast
+        client_id: "11:22:33:44:55:66"
+    default_volume: 55
+
+  bedroom:
+    label: "Bedroom"
+    devices:
+      - type: airplay
+        host: 192.168.1.82
+        name: "HomePod mini Bedroom"
+    default_volume: 30
+
+  all:
+    label: "All Zones"
+    group_members: [kitchen, living_room, bedroom, office]
+```
+
+**Output device integrations:**
+
+| Device type | Library | Notes |
+|---|---|---|
+| Snapcast | JSON-RPC WebSocket | Primary multi-room backend. Near-perfect sync. Recommended. |
+| Sonos | `node-sonos` | Full zone group control, queue management, crossfade |
+| Chromecast / Google Home | `castv2` | Stream URL sent via Cast application protocol |
+| AirPlay 1 | `nodetunes` | Works with older AirPlay speakers and some HomePods |
+| AirPlay 2 | `airplay2-receiver` | Newer HomePod, Sonos with AirPlay 2 |
+
+**Snapcast** is the primary recommendation for DIY multi-room setups. The router sends stream URLs to the Snapcast server's JSON-RPC API; Snapcast handles buffering, sync, and delivery to all connected clients. Running Snapcast clients on Raspberry Pi Zeros gives you cheap, perfectly-synced audio in every room.
+
+**Playback features:**
+- Per-zone volume with configurable ramp curves (linear, ease-in, ease-out)
+- Crossfade between tracks (duration configurable, default 3000ms, uses ffmpeg on the provider side)
+- Zone grouping and ungrouping at runtime (e.g., party mode)
+- Play/pause/skip/seek forwarded to the appropriate device API
+- Per-zone equalizer presets stored in Redis, applied as Snapcast DSP filters or Sonos EQ settings
+- Gapless playback via pre-buffering the next track from the provider
+
+**Subscribes to:** `nova/v1/cmd/music/#`, `nova/v1/evt/music/stream`
+**Publishes to:** `nova/v1/evt/music/playback`, `nova/v1/evt/music/zone/{zone}`

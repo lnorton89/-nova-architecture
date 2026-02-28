@@ -1,0 +1,121 @@
+---
+title: Infrastructure Services
+order: 3
+---
+
+## Infrastructure Services
+
+### nova-broker
+
+Mosquitto MQTT broker. Official Docker image, zero Node code. The central nervous system of Nova — every service connects here exclusively.
+
+**Key configuration decisions:**
+
+Persistence is enabled so retained messages and in-flight QoS 1/2 messages survive restarts. The data directory is volume-mounted. Anonymous access is disabled; each service authenticates with a dedicated username/password pair stored in a secrets file outside the repository.
+
+MQTT topic ACLs enforce least-privilege: the gateway is the *only* service with broad publish rights to `nova/v1/cmd/#`. Domain services can only publish to their own `nova/v1/evt/{domain}/#` subtree. The state sidecar can subscribe to everything but publish to nothing.
+
+```conf
+# /infra/mosquitto/mosquitto.conf
+persistence true
+persistence_location /mosquitto/data/
+
+log_dest file /mosquitto/log/mosquitto.log
+log_type error warning notice information
+
+listener 1883
+allow_anonymous false
+password_file /mosquitto/config/passwd
+acl_file /mosquitto/config/acl
+
+max_keepalive 60
+```
+
+```
+# /infra/mosquitto/acl
+# Gateway: can publish commands, subscribe to events
+user nova-gateway
+topic write nova/v1/cmd/#
+topic read  nova/v1/evt/#
+
+# Music provider: can publish music events
+user nova-music-provider
+topic write nova/v1/evt/music/#
+topic read  nova/v1/cmd/music/#
+
+# State sidecar: read-only subscription to all events
+user nova-state
+topic read nova/v1/evt/#
+```
+
+For remote access, expose port 8883 with TLS via a reverse proxy. The recommended remote access method is a WireGuard tunnel — no ports exposed to the public internet.
+
+### nova-redis
+
+Redis 7 Alpine. Serves three distinct purposes within Nova:
+
+- **State snapshots** — Written by nova-state from MQTT events. The `nova:state:` namespace. Read by any service needing current system state.
+- **Session and auth data** — Capability maps per surface, active sessions, rate limit counters. Read/written by the gateway.
+- **Pub/sub cache** — Optional fast-path for WebSocket state deltas, avoiding a full Redis read on every event.
+
+AOF persistence is mandatory for state data. RDB snapshots alone are not sufficient.
+
+```conf
+appendonly yes
+appendfsync everysec
+maxmemory 256mb
+maxmemory-policy allkeys-lru
+save 900 1
+save 300 10
+```
+
+### nova-state
+
+A thin Node.js sidecar (`@nova/state`). Subscribes to `nova/v1/evt/#` and writes every received event into a corresponding Redis hash. This is the only process that writes to the `nova:state:` namespace.
+
+Any service that needs to know the current state of any entity reads from Redis — it never queries another service. This eliminates entire categories of distributed systems coupling and makes the system much easier to reason about.
+
+```typescript
+// Simplified core loop
+client.subscribe('nova/v1/evt/#');
+client.on('message', (topic, payload) => {
+  const key = topicToRedisKey(topic);
+  // nova/v1/evt/music/zone/kitchen -> nova:state:music:zone:kitchen
+  const data = JSON.parse(payload.toString());
+  redis.hset(key, {
+    value: JSON.stringify(data),
+    ts: Date.now(),
+    topic,
+  });
+});
+```
+
+### nova-metrics
+
+Prometheus + node-exporter. Each Nova service exposes a `/metrics` endpoint using `prom-client` with custom metrics:
+
+- `nova_command_duration_ms` — histogram of command round-trip latency by domain/action
+- `nova_mqtt_messages_total` — counter of messages published/received per topic prefix
+- `nova_active_zones` — gauge of currently active (playing/lit) zones
+- `nova_automation_fires_total` — counter of automation rule triggers
+- `nova_device_errors_total` — counter of device communication failures by device type
+
+Prometheus scrapes all services. Grafana (included in the compose stack) provides dashboards. When an automation fires and something doesn't happen, you can trace the exact event chain in under a minute.
+
+### nova-logs
+
+Loki + Promtail + Grafana. All services log structured JSON to stdout using `pino` with a consistent schema:
+
+```json
+{
+  "level": "info",
+  "time": 1700000000000,
+  "service": "nova.music-provider",
+  "msg": "Stream resolved",
+  "source": "spotify",
+  "duration_ms": 340,
+  "requestId": "uuid"
+}
+```
+
+Promtail ships container logs to Loki. Grafana correlates log queries with Prometheus metrics — you can see a spike in command latency, click into the time range, and see the specific error logs that caused it.

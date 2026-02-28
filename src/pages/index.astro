@@ -1,0 +1,49 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import HierarchyDiagram from '../components/HierarchyDiagram.astro';
+import Content00 from '../content/00-home.mdx';
+import Content01 from '../content/01-design-principles.mdx';
+import Content02 from '../content/02-namespaces.mdx';
+import Content03 from '../content/03-infrastructure.mdx';
+import Content04 from '../content/04-music.mdx';
+import Content05 from '../content/05-lighting.mdx';
+import Content06 from '../content/06-orchestration.mdx';
+import Content07 from '../content/07-control.mdx';
+import Content08 from '../content/08-common.mdx';
+import Content09 from '../content/09-monorepo.mdx';
+import Content10 from '../content/10-docker.mdx';
+import Content11 from '../content/11-packages.mdx';
+import Content12 from '../content/12-security.mdx';
+import Content13 from '../content/13-development.mdx';
+import Content14 from '../content/14-extending.mdx';
+import Content15 from '../content/15-roadmap.mdx';
+
+const sections = [
+  Content00, Content01, Content02, Content03, Content04, Content05,
+  Content06, Content07, Content08, Content09, Content10, Content11,
+  Content12, Content13, Content14, Content15
+];
+---
+
+<BaseLayout
+  title="Nova"
+  description="Home Automation Stack - Architecture Overview"
+>
+  <article>
+    {sections.map((Section, i) => (
+      <section data-section>
+        <Section />
+      </section>
+    ))}
+    
+    <section data-section>
+      <HierarchyDiagram />
+    </section>
+  </article>
+</BaseLayout>
+
+<style>
+  article > section {
+    scroll-margin-top: calc(var(--header-height) + 20px);
+  }
+</style>

@@ -1,0 +1,61 @@
+---
+title: Development
+order: 13
+---
+
+## Development Workflow
+
+```bash
+# Clone and install
+git clone https://github.com/you/nova && cd nova
+npm install
+cp .env.example .env     # fill in SPOTIFY_CLIENT_ID, etc.
+
+# Spin up infrastructure only (broker, redis, snapcast)
+docker compose up nova-broker nova-redis nova-snapcast -d
+
+# Run a single service locally with hot-reload
+cd packages/music-provider
+npm run dev              # uses tsx --watch
+
+# Run everything
+docker compose up --build
+
+# Watch all MQTT traffic — your most important debug tool
+docker exec nova-broker mosquitto_sub -v -t 'nova/#' \
+  -u admin -P $(cat infra/mosquitto/passwd | grep admin | cut -d: -f2)
+
+# Use MQTT Explorer (GUI app) for a visual topic tree
+```
+
+**Per-service Dockerfile pattern:**
+
+```dockerfile
+FROM node:20-alpine AS base
+WORKDIR /app
+
+# Install workspace root + this package's deps only (using turbo prune)
+FROM base AS deps
+COPY package.json turbo.json ./
+COPY packages/common/package.json packages/common/
+COPY packages/music-provider/package.json packages/music-provider/
+RUN npm install --workspace=@nova/music-provider
+
+FROM base AS build
+COPY --from=deps /app/node_modules ./node_modules
+COPY packages/common packages/common
+COPY packages/music-provider packages/music-provider
+RUN npm run build --workspace=@nova/music-provider
+
+FROM node:20-alpine AS runner
+WORKDIR /app
+RUN adduser -D nova
+COPY --from=build --chown=nova:nova /app/packages/music-provider/dist ./dist
+COPY --from=build --chown=nova:nova /app/node_modules ./node_modules
+USER nova
+CMD ["node", "dist/index.js"]
+```
+
+**Testing strategy:**
+
+Unit tests (`vitest`) mock MQTT and Redis with in-memory fakes defined in `@nova/common/testing`. Integration tests use `testcontainers` to spin up a real Mosquitto and Redis, publish test events, and assert the correct commands appear on the bus within a timeout. This catches inter-service contract bugs without needing the full stack running.

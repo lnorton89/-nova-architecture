@@ -1,0 +1,132 @@
+---
+title: Orchestration
+order: 6
+---
+
+## Orchestration
+
+### @nova/orchestrator
+
+**Responsibility:** React to events across all domains and execute multi-step automation sequences. The "if this then that" engine for Nova.
+
+The orchestrator is the only service that intentionally crosses domain boundaries. It subscribes to events from any domain and publishes commands to any domain. It is the glue between everything else.
+
+**Complete rule schema:**
+
+```yaml
+rules:
+
+  - id: good-morning
+    name: "Good Morning"
+    description: "Sunrise effect + gentle music on weekday mornings"
+    enabled: true
+    trigger:
+      type: cron
+      expression: "0 7 * * 1-5"   # weekdays at 07:00
+    conditions:
+      - key: nova:state:presence:home
+        op: eq
+        value: "true"
+      - key: nova:state:system:mode
+        op: neq
+        value: "vacation"
+    actions:
+      - type: mqtt
+        topic: nova/v1/cmd/lighting/effect
+        payload: { effect: "sunrise", zone: "bedroom", duration_min: 20 }
+      - type: delay
+        ms: 300000               # 5 minutes after sunrise starts
+      - type: mqtt
+        topic: nova/v1/cmd/music/play
+        payload:
+          source: spotify
+          uri: "playlist:37i9dQZF1DX0UrRvztWcAU"
+          zone: bedroom
+          volume: 22
+          fade_in_ms: 5000
+
+  - id: departure
+    name: "All Off on Departure"
+    trigger:
+      type: mqtt
+      topic: nova/v1/evt/presence/home
+      match: { present: false }
+    conditions:
+      - key: nova:state:system:guest-mode
+        op: eq
+        value: "false"
+    actions:
+      - type: mqtt
+        topic: nova/v1/cmd/lighting/scene
+        payload: { scene: "off", zone: "all", transition_ms: 500 }
+      - type: mqtt
+        topic: nova/v1/cmd/music/stop
+        payload: { zone: "all" }
+      - type: mqtt
+        topic: nova/v1/cmd/system/set-mode
+        payload: { mode: "away" }
+
+  - id: movie-mode
+    name: "Movie Mode"
+    trigger:
+      type: webhook
+      path: /scene/movie
+    actions:
+      - type: mqtt
+        topic: nova/v1/cmd/lighting/scene
+        payload: { scene: "cinema", zone: "living_room", transition_ms: 3000 }
+      - type: mqtt
+        topic: nova/v1/cmd/music/volume
+        payload: { zone: "living_room", volume: 10, fade_ms: 2000 }
+      - type: log
+        message: "Movie mode activated"
+
+  - id: bedtime
+    name: "Bedtime"
+    trigger:
+      type: cron
+      expression: "30 22 * * *"
+    actions:
+      - type: repeat
+        times: 3
+        interval_ms: 2000
+        actions:
+          - type: mqtt
+            topic: nova/v1/cmd/lighting/pulse
+            payload: { zone: "living_room", color: [255, 200, 100] }
+      - type: delay
+        ms: 30000
+      - type: if
+        condition:
+          key: nova:state:lighting:zone:living_room
+          op: neq
+          value: "off"
+        then:
+          - type: mqtt
+            topic: nova/v1/cmd/lighting/scene
+            payload: { scene: "night", zone: "all", transition_ms: 5000 }
+```
+
+**Trigger types in detail:**
+
+| Type | Description | Config |
+|---|---|---|
+| `cron` | Time-based scheduling | Standard 5/6-field cron expression via `node-cron` |
+| `mqtt` | React to any MQTT event | Topic + optional payload filter |
+| `sunrise` / `sunset` | Astronomical events | Lat/lon from env var; uses `suncalc` |
+| `webhook` | External HTTP trigger | Path registered on the gateway |
+| `state_change` | Redis state transition | Watch a Redis key for a value change |
+| `sequence_complete` | Chained automation | Fires when another rule finishes |
+| `device_online` | Device connects | e.g., your phone joins the home WiFi |
+
+**Action types in detail:**
+
+| Type | Description |
+|---|---|
+| `mqtt` | Publish a message to a topic |
+| `delay` | Wait N milliseconds before next action |
+| `repeat` | Loop a block of actions N times or until a condition |
+| `if/then/else` | Branch based on a Redis state condition |
+| `log` | Emit a structured log event |
+| `set_state` | Write directly to a Redis key |
+| `notify` | Send a push notification (via ntfy.sh or Gotify) |

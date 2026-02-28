@@ -1,0 +1,2085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NOVA — System Architecture</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Google+Sans+Mono:wght@300;400;500&family=Google+Sans+Text:ital,wght@0,300;0,400;0,500;1,300;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:        #07070d;
+  --surface:   #0e0e18;
+  --surface2:  #12121e;
+  --surface3:  #16162a;
+  --border:    #1a1a2e;
+  --border2:   #222238;
+  --text:      #b8bcce;
+  --text-dim:  #42455a;
+  --text-mid:  #6b6f88;
+  --text-bright:#e8eaf3;
+  --sidebar-w: 258px;
+  --header-h:  54px;
+
+  --r: #ff4f5e;
+  --o: #ff8c42;
+  --y: #f5c518;
+  --g: #2ecc71;
+  --b: #3fa9f5;
+  --i: #7b7dff;
+  --v: #c07aff;
+
+  --rainbow: linear-gradient(90deg,var(--r),var(--o),var(--y),var(--g),var(--b),var(--i),var(--v));
+  --rainbow-s: linear-gradient(90deg,
+    rgba(255,79,94,.5),rgba(255,140,66,.5),rgba(245,197,24,.5),
+    rgba(46,204,113,.5),rgba(63,169,245,.5),rgba(123,125,255,.5),rgba(192,122,255,.5));
+
+  --mono:    'Google Sans Mono', monospace;
+  --sans:    'Google Sans Text', sans-serif;
+  --display: 'Google Sans', sans-serif;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:14px;scroll-behavior:smooth}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--mono);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.05) 2px,rgba(0,0,0,.05) 4px);
+}
+
+/* ══ HEADER ════════════════════════════════════ */
+header{
+  position:fixed;top:0;left:0;right:0;height:var(--header-h);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 1.4rem;
+  background:rgba(7,7,13,.95);
+  backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border);
+  z-index:200;
+}
+
+header::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:var(--rainbow);
+}
+.logo{
+  font-family:var(--display);font-weight:700;font-size:.95rem;
+  letter-spacing:.28em;text-transform:uppercase;
+  background:var(--rainbow);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.logo-sub{
+  font-family:var(--mono);font-weight:300;font-size:.66rem;
+  color:var(--text-dim);letter-spacing:.1em;margin-left:.75rem;
+  -webkit-text-fill-color:var(--text-dim);
+}
+.header-right{
+  display:flex;align-items:center;gap:1rem;
+  font-size:.62rem;color:var(--text-dim);letter-spacing:.08em;
+}
+.dot{
+  width:5px;height:5px;border-radius:50%;display:inline-block;
+  background:var(--g);box-shadow:0 0 6px var(--g);margin-right:5px;
+  animation:pulse 2.5s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.2}}
+
+.mode-btn{
+  background:none;border:1px solid var(--border2);
+  color:var(--text-dim);font-family:var(--mono);font-size:.6rem;
+  letter-spacing:.12em;padding:.26rem .68rem;cursor:pointer;
+  transition:all .16s;text-transform:uppercase;
+}
+.mode-btn:hover,.mode-btn.active{
+  border-color:transparent;background:var(--rainbow);
+  color:#fff;-webkit-text-fill-color:#fff;
+  box-shadow:0 0 12px rgba(100,150,255,.22);
+}
+
+/* ══ SIDEBAR ═══════════════════════════════════ */
+#sidebar{
+  position:fixed;top:var(--header-h);left:0;bottom:0;
+  width:var(--sidebar-w);
+  background:var(--surface);
+  border-right:1px solid var(--border);
+  overflow-y:auto;z-index:150;
+  display:flex;flex-direction:column;
+  transform:translateX(-100%);
+  transition:transform .28s cubic-bezier(.4,0,.2,1);
+}
+
+#sidebar.open{ transform:translateX(0);box-shadow:4px 0 32px rgba(0,0,0,.6) }
+#sidebar::-webkit-scrollbar{width:2px}
+#sidebar::-webkit-scrollbar-thumb{background:var(--border2)}
+
+.sb-header{
+  padding:.85rem 1.1rem .6rem;
+  font-size:.56rem;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--text-dim);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:.5rem;flex-shrink:0;
+}
+.sb-header::before{
+  content:'';width:14px;height:2px;flex-shrink:0;
+  background:var(--rainbow);display:inline-block;
+}
+
+.nav-group{padding:.3rem 0}
+.nav-group-lbl{
+  padding:.5rem 1.1rem .2rem;
+  font-size:.54rem;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--text-dim);font-family:var(--mono);
+}
+
+.nav-a{
+  display:flex;align-items:center;gap:.55rem;
+  padding:.36rem 1.1rem;
+  font-size:.71rem;color:var(--text-mid);
+  cursor:pointer;transition:all .13s;
+  font-family:var(--sans);font-weight:400;
+  border-left:2px solid transparent;
+  line-height:1.3;
+}
+.nav-a:hover{color:var(--text-bright);background:rgba(255,255,255,.03)}
+.nav-a.active{color:var(--text-bright);background:rgba(255,255,255,.04)}
+
+.pip{
+  width:5px;height:5px;border-radius:50%;flex-shrink:0;
+  background:var(--text-dim);transition:all .13s;
+}
+.nav-a:hover .pip,.nav-a.active .pip{box-shadow:0 0 5px currentColor}
+
+.nav-a[data-c="r"]{--cc:var(--r)} .nav-a[data-c="o"]{--cc:var(--o)}
+.nav-a[data-c="y"]{--cc:var(--y)} .nav-a[data-c="g"]{--cc:var(--g)}
+.nav-a[data-c="b"]{--cc:var(--b)} .nav-a[data-c="i"]{--cc:var(--i)}
+.nav-a[data-c="v"]{--cc:var(--v)}
+.nav-a[data-c]:hover,.nav-a[data-c].active{
+  color:var(--cc);border-left-color:var(--cc);
+}
+.nav-a[data-c] .pip{background:var(--cc)}
+
+.nav-a.h3{padding-left:2rem;font-size:.67rem}
+.nav-a.h3 .pip{width:3px;height:3px}
+
+.sb-footer{
+  margin-top:auto;padding:.75rem 1.1rem;
+  border-top:1px solid var(--border);
+  font-size:.56rem;color:var(--text-dim);letter-spacing:.07em;
+  font-family:var(--mono);
+}
+
+/* ══ WORKSPACE ═════════════════════════════════ */
+.shell{
+  margin-top:var(--header-h);
+  margin-left:0;
+  height:calc(100vh - var(--header-h));
+  display:grid;grid-template-columns:1fr;
+}
+
+.shell.split{grid-template-columns:1fr 1fr}
+.shell.edit-only #preview-pane{display:none}
+.shell.split #editor-pane,.shell.edit-only #editor-pane{display:flex}
+
+#editor-pane{
+  display:none;flex-direction:column;
+  border-right:1px solid var(--border);height:100%;overflow:hidden;
+}
+#preview-pane{display:flex;flex-direction:column;height:100%;overflow:hidden}
+
+.pane-bar{
+  padding:.48rem 1.2rem;font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--text-dim);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:.5rem;flex-shrink:0;
+}
+.pane-bar::before{
+  content:'//';font-weight:500;
+  background:var(--rainbow);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.copy-btn{
+  margin-left:auto;background:none;border:1px solid var(--border2);
+  color:var(--text-dim);font-family:var(--mono);font-size:.58rem;
+  letter-spacing:.12em;padding:.2rem .58rem;cursor:pointer;
+  text-transform:uppercase;transition:all .15s;
+}
+.copy-btn:hover{background:var(--rainbow);color:#fff;-webkit-text-fill-color:#fff;border-color:transparent}
+
+textarea#md-src{
+  flex:1;background:var(--surface);border:none;
+  color:var(--text);font-family:var(--mono);font-size:.77rem;
+  line-height:1.76;padding:1.3rem;resize:none;outline:none;
+  tab-size:2;overflow-y:auto;
+}
+textarea#md-src:focus{background:var(--surface2)}
+textarea#md-src::selection{background:rgba(63,169,245,.18)}
+
+/* scrollbar */
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--rainbow)}
+
+/* ══ PREVIEW ═══════════════════════════════════ */
+#preview-scroll{flex:1;overflow-y:auto}
+#preview-content{padding:2.4rem 3rem;max-width:900px;margin:0 auto;width:100%}
+
+#preview-content h1{
+  font-family:var(--display);font-size:1.68rem;font-weight:700;
+  letter-spacing:.04em;text-transform:uppercase;
+  background:var(--rainbow);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  margin-top:3rem;margin-bottom:.3rem;padding-bottom:.5rem;
+  border-bottom:1px solid transparent;border-image:var(--rainbow) 1;
+}
+#preview-content h1:first-child{margin-top:0}
+
+#preview-content h2{
+  font-family:var(--display);font-size:.9rem;font-weight:600;
+  letter-spacing:.14em;text-transform:uppercase;
+  margin-top:2.4rem;margin-bottom:.75rem;
+  padding-left:.7rem;
+  scroll-margin-top:calc(var(--header-h) + 12px);
+}
+#preview-content h2:nth-of-type(7n+1){color:var(--r);border-left:2px solid var(--r)}
+#preview-content h2:nth-of-type(7n+2){color:var(--o);border-left:2px solid var(--o)}
+#preview-content h2:nth-of-type(7n+3){color:var(--y);border-left:2px solid var(--y)}
+#preview-content h2:nth-of-type(7n+4){color:var(--g);border-left:2px solid var(--g)}
+#preview-content h2:nth-of-type(7n+5){color:var(--b);border-left:2px solid var(--b)}
+#preview-content h2:nth-of-type(7n+6){color:var(--i);border-left:2px solid var(--i)}
+#preview-content h2:nth-of-type(7n+0){color:var(--v);border-left:2px solid var(--v)}
+
+#preview-content h3{
+  font-family:var(--mono);font-size:.76rem;font-weight:500;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--b);
+  margin-top:1.7rem;margin-bottom:.42rem;
+  scroll-margin-top:calc(var(--header-h) + 12px);
+}
+#preview-content h3::before{content:'› ';color:var(--text-dim)}
+
+#preview-content h4{
+  font-family:var(--mono);font-size:.7rem;font-weight:500;
+  color:var(--text-mid);letter-spacing:.1em;text-transform:uppercase;
+  margin-top:1.2rem;margin-bottom:.3rem;
+}
+#preview-content h4::before{content:'-- ';color:var(--text-dim)}
+
+#preview-content p{
+  font-family:var(--sans);font-size:.86rem;line-height:1.9;
+  color:var(--text);margin-bottom:.85rem;font-weight:300;
+}
+#preview-content ul,#preview-content ol{
+  font-family:var(--sans);font-size:.86rem;line-height:1.75;
+  color:var(--text);margin-bottom:.85rem;padding-left:1.5rem;
+}
+#preview-content li{margin-bottom:.3rem}
+#preview-content li::marker{color:var(--b)}
+
+#preview-content code{
+  font-family:var(--mono);font-size:.74rem;
+  background:rgba(63,169,245,.07);color:var(--b);
+  padding:.1em .36em;border:1px solid rgba(63,169,245,.18);
+}
+#preview-content pre{
+  background:var(--surface);border:1px solid var(--border2);
+  padding:1.15rem 1.25rem 1.15rem 1.5rem;
+  margin:1.15rem 0;overflow-x:auto;position:relative;
+}
+#preview-content pre::after{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:var(--rainbow);
+}
+#preview-content pre::before{
+  content:'CODE';position:absolute;top:.38rem;right:.7rem;
+  font-size:.52rem;color:var(--text-dim);letter-spacing:.18em;font-family:var(--mono);
+}
+#preview-content pre code{
+  background:none;border:none;padding:0;
+  color:var(--text);font-size:.74rem;line-height:1.72;
+}
+
+#preview-content table{
+  width:100%;border-collapse:collapse;margin:1.25rem 0;font-size:.76rem;
+}
+#preview-content th{
+  background:var(--surface2);font-family:var(--display);font-weight:600;
+  padding:.56rem .95rem;text-align:left;text-transform:uppercase;
+  font-size:.63rem;letter-spacing:.1em;color:var(--text-bright);
+  border-bottom:2px solid transparent;border-image:var(--rainbow) 1;
+}
+#preview-content td{
+  padding:.48rem .95rem;border-bottom:1px solid var(--border);
+  color:var(--text);font-family:var(--sans);font-size:.82rem;font-weight:300;
+}
+#preview-content tbody tr:nth-child(7n+1):hover td{background:rgba(255,79,94,.04)}
+#preview-content tbody tr:nth-child(7n+2):hover td{background:rgba(255,140,66,.04)}
+#preview-content tbody tr:nth-child(7n+3):hover td{background:rgba(245,197,24,.04)}
+#preview-content tbody tr:nth-child(7n+4):hover td{background:rgba(46,204,113,.04)}
+#preview-content tbody tr:nth-child(7n+5):hover td{background:rgba(63,169,245,.04)}
+#preview-content tbody tr:nth-child(7n+6):hover td{background:rgba(123,125,255,.04)}
+#preview-content tbody tr:nth-child(7n+0):hover td{background:rgba(192,122,255,.04)}
+
+#preview-content strong{color:var(--text-bright);font-weight:600;font-family:var(--display)}
+#preview-content em{color:var(--v);font-style:normal;font-family:var(--mono);font-size:.86em}
+#preview-content hr{border:none;height:1px;background:var(--rainbow-s);margin:2.4rem 0;opacity:.42}
+#preview-content blockquote{
+  border-left:3px solid var(--b);padding:.55rem 1rem;
+  color:var(--text-mid);margin:1rem 0;font-style:italic;
+  font-family:var(--sans);background:rgba(63,169,245,.04);
+}
+
+#preview-content>*{animation:fadeUp .2s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+/* ══ HIERARCHY DIAGRAM ══════════════════════════ */
+.nova-diagram{
+  margin:1.5rem 0;
+  font-family:var(--mono);
+  display:flex;flex-direction:column;
+  gap:0;
+}
+
+/* connector line between layers */
+.dia-connector{
+  display:flex;justify-content:center;align-items:center;
+  height:28px;position:relative;flex-shrink:0;
+}
+.dia-connector::before{
+  content:'';
+  display:block;width:2px;height:100%;
+  background:linear-gradient(to bottom,var(--border2),var(--border2));
+}
+.dia-connector.mqtt::before{
+  background:linear-gradient(to bottom,var(--b),var(--i));
+  box-shadow:0 0 6px rgba(63,169,245,.4);
+}
+.dia-connector-label{
+  position:absolute;
+  left:50%;transform:translateX(-50%);
+  background:var(--bg);
+  padding:0 .6rem;
+  font-size:.55rem;letter-spacing:.14em;color:var(--b);white-space:nowrap;
+}
+
+/* a horizontal row of cards (adapters, domains) */
+.dia-row{
+  display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap;
+}
+
+/* connector from a row down to next layer */
+.dia-row-connector{
+  display:flex;justify-content:center;height:24px;
+}
+.dia-row-connector::before{
+  content:'';display:block;width:2px;height:100%;
+  background:var(--border2);
+}
+
+/* LAYER WRAPPER — the big outlined section */
+.dia-layer{
+  border:1px solid var(--border2);
+  border-radius:2px;
+  overflow:hidden;
+}
+.dia-layer-title{
+  font-size:.58rem;letter-spacing:.2em;text-transform:uppercase;
+  padding:.5rem 1rem;
+  display:flex;align-items:center;gap:.5rem;
+  border-bottom:1px solid var(--border2);
+}
+.dia-layer-title .ltpip{
+  width:8px;height:2px;display:inline-block;flex-shrink:0;
+}
+.dia-layer-body{
+  padding:.75rem;
+  display:flex;flex-direction:column;
+  gap:.5rem;
+}
+
+/* control layer = violet tint */
+.dia-layer.control .dia-layer-title{ background:rgba(192,122,255,.06);color:var(--v) }
+.dia-layer.control .ltpip{ background:var(--v) }
+.dia-layer.control{ border-color:rgba(192,122,255,.2) }
+
+/* orchestration = indigo */
+.dia-layer.orchestration .dia-layer-title{ background:rgba(123,125,255,.06);color:var(--i) }
+.dia-layer.orchestration .ltpip{ background:var(--i) }
+.dia-layer.orchestration{ border-color:rgba(123,125,255,.2) }
+
+/* infra = green */
+.dia-layer.infra .dia-layer-title{ background:rgba(46,204,113,.06);color:var(--g) }
+.dia-layer.infra .ltpip{ background:var(--g) }
+.dia-layer.infra{ border-color:rgba(46,204,113,.2) }
+
+/* CARD — a single service box */
+.dia-card{
+  background:var(--surface2);
+  border:1px solid var(--border2);
+  border-radius:2px;
+  padding:.6rem .85rem;
+  flex:1;min-width:120px;
+  display:flex;flex-direction:column;gap:.25rem;
+  transition:border-color .15s,background .15s;
+}
+.dia-card:hover{
+  background:var(--surface3);
+  border-color:var(--border2);
+}
+.dia-card-name{
+  font-size:.7rem;font-weight:500;letter-spacing:.05em;
+  color:var(--text-bright);font-family:var(--display);
+}
+.dia-card-pkg{
+  font-size:.62rem;color:var(--b);font-family:var(--mono);
+  letter-spacing:.02em;word-break:break-all;
+}
+.dia-card-desc{
+  font-size:.62rem;color:var(--text-dim);font-family:var(--sans);
+  font-weight:300;margin-top:.1rem;line-height:1.4;
+}
+
+/* surface chip inside control layer */
+.dia-chip{
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:2px;padding:.35rem .7rem;
+  font-size:.65rem;color:var(--text-mid);
+  font-family:var(--mono);letter-spacing:.06em;
+  text-align:center;flex:1;min-width:80px;
+}
+
+/* domain columns inside a row */
+.dia-domain{
+  flex:1;min-width:180px;
+  display:flex;flex-direction:column;gap:.5rem;
+}
+.dia-domain-title{
+  font-size:.58rem;letter-spacing:.15em;text-transform:uppercase;
+  color:var(--text-dim);padding:.3rem .5rem;
+  border-bottom:1px solid var(--border);
+}
+
+/* infra grid */
+.dia-infra-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+  gap:.5rem;
+}
+
+/* card color accents by domain */
+.dia-card.music    { border-left:2px solid var(--o) }
+.dia-card.lighting { border-left:2px solid var(--y) }
+.dia-card.control  { border-left:2px solid var(--v) }
+.dia-card.infra    { border-left:2px solid var(--g) }
+.dia-card.gateway  { border-left:2px solid var(--b) }
+.dia-card.orch     { border-left:2px solid var(--i) }
+
+@media(max-width:600px){
+  .dia-domain{ min-width:140px }
+  .dia-card{ min-width:100px }
+  .dia-infra-grid{ grid-template-columns:1fr 1fr }
+}
+
+/* ══ HAMBURGER BUTTON ══════════════════════════ */
+#nav-toggle{
+  display:flex;
+  background:none;border:1px solid var(--border2);
+  color:var(--text-mid);cursor:pointer;
+  width:34px;height:34px;padding:0;
+  align-items:center;justify-content:center;
+  flex-shrink:0;transition:all .16s;
+}
+#nav-toggle:hover{border-color:var(--b);color:var(--b)}
+#nav-toggle svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+
+/* overlay behind open sidebar on mobile */
+#sidebar-overlay{
+  display:none;
+  position:fixed;inset:0;
+  background:rgba(0,0,0,.65);
+  backdrop-filter:blur(2px);
+  z-index:140;
+}
+#sidebar-overlay.visible{display:block}
+
+/* ══ MOBILE ════════════════════════════════════ */
+@media (max-width: 768px) {
+  :root{ --header-h:50px; --sidebar-w:280px }
+
+  .logo-sub{ display:none }
+  .status-label{ display:none }
+  .mode-btn{ display:none }
+
+  /* always preview-only on mobile */
+  .shell{ grid-template-columns:1fr !important }
+  .shell #editor-pane{ display:none !important }
+  .shell #preview-pane{ display:flex }
+
+  #preview-content{ padding:1.5rem 1.1rem }
+  #preview-content h1{ font-size:1.25rem;letter-spacing:.02em }
+  #preview-content h2{ font-size:.82rem }
+
+  #preview-content table{
+    display:block;overflow-x:auto;
+    -webkit-overflow-scrolling:touch;white-space:nowrap;
+  }
+  #preview-content th,
+  #preview-content td{ white-space:normal;min-width:100px }
+
+  #preview-content pre{ padding:.9rem 1rem .9rem 1.2rem }
+  #preview-content pre code{ font-size:.7rem }
+
+  .nav-a{ padding:.52rem 1.1rem;font-size:.78rem }
+  .nav-a.h3{ padding-left:2rem;font-size:.73rem }
+
+  .sb-close{
+    display:flex;margin-left:auto;
+    background:none;border:none;
+    color:var(--text-dim);cursor:pointer;
+    padding:.2rem;line-height:1;font-size:1.1rem;
+  }
+  .sb-close:hover{ color:var(--text-bright) }
+}
+
+/* ══ DESKTOP ═══════════════════════════════════ */
+@media (min-width: 769px) {
+  #nav-toggle{ display:none }
+  .sb-close{ display:none }
+  header{ padding-left:calc(var(--sidebar-w) + 1.5rem) }
+  #sidebar{ transform:translateX(0) !important }
+  .shell{ margin-left:var(--sidebar-w) }
+}
+
+/* hide close btn on desktop */
+.sb-close{ display:none }
+
+@media (max-width: 480px) {
+  #preview-content{
+    padding:1.2rem .85rem;
+  }
+  #preview-content h1{ font-size:1.1rem }
+  #preview-content p,
+  #preview-content li{ font-size:.84rem }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex;align-items:center;gap:.75rem">
+    <button id="nav-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation">
+      <svg viewBox="0 0 16 16"><line x1="1" y1="4" x2="15" y2="4"/><line x1="1" y1="8" x2="15" y2="8"/><line x1="1" y1="12" x2="15" y2="12"/></svg>
+    </button>
+    <div class="logo">NOVA</div>
+    <span class="logo-sub">/ system architecture</span>
+  </div>
+  <div class="header-right">
+    <span class="status-label"><span class="dot"></span>live preview</span>
+    <button class="mode-btn" id="btn-preview" onclick="setMode('preview')">PREVIEW</button>
+    <button class="mode-btn" id="btn-split"   onclick="setMode('split')">SPLIT</button>
+    <button class="mode-btn" id="btn-edit"    onclick="setMode('edit')">EDIT</button>
+  </div>
+</header>
+
+<div id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<nav id="sidebar">
+  <div class="sb-header">Navigation
+    <button class="sb-close" onclick="closeSidebar()" aria-label="Close navigation">✕</button>
+  </div>
+  <div id="nav-tree"></div>
+  <div class="sb-footer">nova / arch v1.0 · edit markdown to update nav</div>
+</nav>
+
+<div class="shell" id="shell">
+  <div id="editor-pane">
+    <div class="pane-bar">markdown source
+      <button class="copy-btn" onclick="copyMd()">COPY</button>
+    </div>
+    <textarea id="md-src" spellcheck="false"></textarea>
+  </div>
+  <div id="preview-pane">
+    <div class="pane-bar">rendered output</div>
+    <div id="preview-scroll">
+      <div id="preview-content"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+//  MARKDOWN  — edit freely between the backticks
+// ═══════════════════════════════════════════════════
+const MARKDOWN = `
+# Nova — Home Automation Stack
+## Architecture Overview
+
+Nova is a modular, Node.js-based home automation stack running on Docker. The guiding philosophy is **radical separation of concerns**: every service does exactly one job, communicates exclusively through an MQTT message bus, and has zero direct knowledge of its siblings. Services are independently deployable, testable, and replaceable.
+
+This document is the canonical reference for the full Nova architecture. It covers service hierarchy, inter-service communication contracts, configuration conventions, Docker deployment layout, security posture, and development workflow.
+
+---
+
+## Design Principles
+
+**Event-driven over request-driven.** Services publish facts about what has happened and subscribe to commands they are responsible for acting on. There are no service-to-service HTTP calls in the core stack — all coupling is mediated by MQTT topics.
+
+**The bus is the API.** The MQTT topic schema is the single most important interface in the system. Everything else — HTTP adapters, BLE adapters, HomeKit bridges — is a translation layer that ultimately produces MQTT messages in a canonical envelope.
+
+**State is centralized, logic is distributed.** A Redis-backed state store holds the current system snapshot. Services are stateless workers; they read from Redis when they need context and emit events when state changes. No service asks another service what state it is in.
+
+**Config is data, not code.** Automation rules, zone definitions, scene presets, device registries, and capability maps live as YAML files mounted as Docker volumes. You never rebuild a container image to change behavior.
+
+**Fail gracefully, fail loudly.** Services that lose MQTT connectivity retry with exponential backoff and jitter. Malformed commands are rejected at the gateway before touching the bus. All errors are structured JSON logs shipped to a central aggregator (Loki). Prometheus metrics give you visibility into queue depths, latency, and error rates.
+
+**Versioned contracts.** MQTT topics, REST routes, and Redis key schemas are versioned from day one (\`nova/v1/\`). This allows breaking changes to be introduced in parallel namespaces without disrupting existing services.
+
+---
+
+## Namespace Conventions
+
+| Scope | Pattern | Example |
+|---|---|---|
+| Docker services | \`nova-{name}\` | \`nova-music-provider\` |
+| Docker network | \`nova-net\` | — |
+| npm packages | \`@nova/{name}\` | \`@nova/common\` |
+| MQTT cmd topics | \`nova/v1/cmd/{domain}/{action}\` | \`nova/v1/cmd/music/play\` |
+| MQTT evt topics | \`nova/v1/evt/{domain}/{event}\` | \`nova/v1/evt/music/playing\` |
+| Redis state keys | \`nova:state:{domain}:{entity}:{id}\` | \`nova:state:music:zone:kitchen\` |
+| Redis config keys | \`nova:config:{domain}:{key}\` | \`nova:config:lighting:scenes\` |
+| Config file paths | \`/etc/nova/{service}.yaml\` | \`/etc/nova/orchestrator.yaml\` |
+| Log service IDs | \`nova.{service}\` | \`nova.music-provider\` |
+
+---
+
+## Full Service Hierarchy
+
+<!-- HIERARCHY_DIAGRAM -->
+
+---
+
+## Infrastructure Services
+
+### nova-broker
+
+Mosquitto MQTT broker. Official Docker image, zero Node code. The central nervous system of Nova — every service connects here exclusively.
+
+**Key configuration decisions:**
+
+Persistence is enabled so retained messages and in-flight QoS 1/2 messages survive restarts. The data directory is volume-mounted. Anonymous access is disabled; each service authenticates with a dedicated username/password pair stored in a secrets file outside the repository.
+
+MQTT topic ACLs enforce least-privilege: the gateway is the *only* service with broad publish rights to \`nova/v1/cmd/#\`. Domain services can only publish to their own \`nova/v1/evt/{domain}/#\` subtree. The state sidecar can subscribe to everything but publish to nothing.
+
+\`\`\`conf
+# /infra/mosquitto/mosquitto.conf
+persistence true
+persistence_location /mosquitto/data/
+log_dest file /mosquitto/log/mosquitto.log
+log_type error warning notice information
+
+listener 1883
+allow_anonymous false
+password_file /mosquitto/config/passwd
+acl_file /mosquitto/config/acl
+
+max_keepalive 60
+\`\`\`
+
+\`\`\`
+# /infra/mosquitto/acl
+# Gateway: can publish commands, subscribe to events
+user nova-gateway
+topic write nova/v1/cmd/#
+topic read  nova/v1/evt/#
+
+# Music provider: can publish music events
+user nova-music-provider
+topic write nova/v1/evt/music/#
+topic read  nova/v1/cmd/music/#
+
+# State sidecar: read-only subscription to all events
+user nova-state
+topic read nova/v1/evt/#
+\`\`\`
+
+For remote access, expose port 8883 with TLS via a reverse proxy. The recommended remote access method is a WireGuard tunnel — no ports exposed to the public internet.
+
+### nova-redis
+
+Redis 7 Alpine. Serves three distinct purposes within Nova:
+
+- **State snapshots** — Written by nova-state from MQTT events. The \`nova:state:\` namespace. Read by any service needing current system state.
+- **Session and auth data** — Capability maps per surface, active sessions, rate limit counters. Read/written by the gateway.
+- **Pub/sub cache** — Optional fast-path for WebSocket state deltas, avoiding a full Redis read on every event.
+
+AOF persistence is mandatory for state data. RDB snapshots alone are not sufficient.
+
+\`\`\`conf
+appendonly yes
+appendfsync everysec
+maxmemory 256mb
+maxmemory-policy allkeys-lru
+save 900 1
+save 300 10
+\`\`\`
+
+### nova-state
+
+A thin Node.js sidecar (\`@nova/state\`). Subscribes to \`nova/v1/evt/#\` and writes every received event into a corresponding Redis hash. This is the only process that writes to the \`nova:state:\` namespace.
+
+Any service that needs to know the current state of any entity reads from Redis — it never queries another service. This eliminates entire categories of distributed systems coupling and makes the system much easier to reason about.
+
+\`\`\`typescript
+// Simplified core loop
+client.subscribe('nova/v1/evt/#');
+client.on('message', (topic, payload) => {
+  const key = topicToRedisKey(topic);
+  // nova/v1/evt/music/zone/kitchen -> nova:state:music:zone:kitchen
+  const data = JSON.parse(payload.toString());
+  redis.hset(key, {
+    value: JSON.stringify(data),
+    ts: Date.now(),
+    topic,
+  });
+});
+\`\`\`
+
+### nova-metrics
+
+Prometheus + node-exporter. Each Nova service exposes a \`/metrics\` endpoint using \`prom-client\` with custom metrics:
+
+- \`nova_command_duration_ms\` — histogram of command round-trip latency by domain/action
+- \`nova_mqtt_messages_total\` — counter of messages published/received per topic prefix
+- \`nova_active_zones\` — gauge of currently active (playing/lit) zones
+- \`nova_automation_fires_total\` — counter of automation rule triggers
+- \`nova_device_errors_total\` — counter of device communication failures by device type
+
+Prometheus scrapes all services. Grafana (included in the compose stack) provides dashboards. When an automation fires and something doesn't happen, you can trace the exact event chain in under a minute.
+
+### nova-logs
+
+Loki + Promtail + Grafana. All services log structured JSON to stdout using \`pino\` with a consistent schema:
+
+\`\`\`json
+{
+  "level": "info",
+  "time": 1700000000000,
+  "service": "nova.music-provider",
+  "msg": "Stream resolved",
+  "source": "spotify",
+  "duration_ms": 340,
+  "requestId": "uuid"
+}
+\`\`\`
+
+Promtail ships container logs to Loki. Grafana correlates log queries with Prometheus metrics — you can see a spike in command latency, click into the time range, and see the specific error logs that caused it.
+
+---
+
+## Music Domain
+
+### @nova/music-provider
+
+**Responsibility:** Resolve a playback intent into a streamable audio endpoint. Nothing else. No knowledge of zones, speakers, volume, or output devices.
+
+The provider is a source multiplexer. It maintains connections to multiple audio sources and exposes a unified stream resolution interface via MQTT.
+
+**Source integrations:**
+
+*Spotify* — \`spotify-web-api-node\` handles OAuth2 PKCE and token refresh. Nova does not stream Spotify audio directly via the API (against ToS). Instead, \`librespot\` runs as a companion process — it's a Rust-based open-source Spotify client that logs in and exposes a local PCM or HTTP stream. The provider manages the librespot process and translates Spotify URIs into stream URLs.
+
+*YouTube Music / YouTube* — \`play-dl\` resolves video and playlist URLs to audio-only streams. Uses \`yt-dlp\` (spawned as a child process) for reliable extraction. Format preference: opus/webm at 160kbps for lowest CPU decode cost. Playlist resolution returns a track queue, not a single stream.
+
+*SoundCloud* — \`play-dl\` also handles SoundCloud. Extracts direct HLS stream URLs from track and playlist pages. Respects SoundCloud's rate limits with a request queue and exponential backoff.
+
+*Local library* — \`music-metadata\` scans a mounted volume (\`/music\`) for FLAC, MP3, AAC, ALAC, and OGG files. Builds an in-memory index with full tag metadata. Index is refreshed on \`SIGHUP\` or on a configurable schedule (default: every 6 hours). Files are served via a Fastify HTTP server with range-request support (essential for seeking in FLAC files). The server supports transcoding to MP3 on-the-fly via \`fluent-ffmpeg\` for clients that don't support FLAC.
+
+*Radio streams* — HTTP/ICY stream proxy. The provider can act as a passthrough for internet radio HLS/ICY streams, buffering and re-serving them on the local network with consistent URL format.
+
+**Output event** — Published to \`nova/v1/evt/music/stream\`:
+
+\`\`\`json
+{
+  "streamUrl": "http://nova-music-provider:7001/stream/abc123",
+  "format": "audio/mpeg",
+  "bitrate": 320,
+  "duration": 243,
+  "seekable": true,
+  "source": "local",
+  "meta": {
+    "title": "Take Five",
+    "artist": "Dave Brubeck Quartet",
+    "album": "Time Out",
+    "year": 1959,
+    "albumArt": "http://nova-music-provider:7001/art/abc123",
+    "trackNumber": 2
+  },
+  "queue": {
+    "position": 2,
+    "total": 12,
+    "nextTrack": { "title": "...", "artist": "..." }
+  }
+}
+\`\`\`
+
+**Beat detection** — An optional companion module (enabled via config) uses \`meyda\` to analyze the audio stream in real-time and publish beat/tempo events to \`nova/v1/evt/music/beat\`. The lighting router subscribes to these for music-reactive lighting effects.
+
+**Subscribes to:** \`nova/v1/cmd/music/resolve\`, \`nova/v1/cmd/music/queue\`
+**Publishes to:** \`nova/v1/evt/music/stream\`, \`nova/v1/evt/music/beat\`, \`nova/v1/evt/music/meta\`
+
+### @nova/music-router
+
+**Responsibility:** Route audio streams to physical output zones and manage per-zone playback state.
+
+The router is the conductor. It knows about zones, output devices, grouping, and volume control — but is completely agnostic about audio sources.
+
+**Zone model** (defined in \`/etc/nova/music-zones.yaml\`):
+
+\`\`\`yaml
+zones:
+  kitchen:
+    label: "Kitchen"
+    devices:
+      - type: snapcast
+        client_id: "aa:bb:cc:dd:ee:ff"
+    default_volume: 45
+
+  living_room:
+    label: "Living Room"
+    devices:
+      - type: sonos
+        uuid: "RINCON_B8E9375B51BC01400"
+      - type: snapcast
+        client_id: "11:22:33:44:55:66"
+    default_volume: 55
+
+  bedroom:
+    label: "Bedroom"
+    devices:
+      - type: airplay
+        host: 192.168.1.82
+        name: "HomePod mini Bedroom"
+    default_volume: 30
+
+  all:
+    label: "All Zones"
+    group_members: [kitchen, living_room, bedroom, office]
+\`\`\`
+
+**Output device integrations:**
+
+| Device type | Library | Notes |
+|---|---|---|
+| Snapcast | JSON-RPC WebSocket | Primary multi-room backend. Near-perfect sync. Recommended. |
+| Sonos | \`node-sonos\` | Full zone group control, queue management, crossfade |
+| Chromecast / Google Home | \`castv2\` | Stream URL sent via Cast application protocol |
+| AirPlay 1 | \`nodetunes\` | Works with older AirPlay speakers and some HomePods |
+| AirPlay 2 | \`airplay2-receiver\` | Newer HomePod, Sonos with AirPlay 2 |
+
+**Snapcast** is the primary recommendation for DIY multi-room setups. The router sends stream URLs to the Snapcast server's JSON-RPC API; Snapcast handles buffering, sync, and delivery to all connected clients. Running Snapcast clients on Raspberry Pi Zeros gives you cheap, perfectly-synced audio in every room.
+
+**Playback features:**
+- Per-zone volume with configurable ramp curves (linear, ease-in, ease-out)
+- Crossfade between tracks (duration configurable, default 3000ms, uses ffmpeg on the provider side)
+- Zone grouping and ungrouping at runtime (e.g., party mode)
+- Play/pause/skip/seek forwarded to the appropriate device API
+- Per-zone equalizer presets stored in Redis, applied as Snapcast DSP filters or Sonos EQ settings
+- Gapless playback via pre-buffering the next track from the provider
+
+**Subscribes to:** \`nova/v1/cmd/music/#\`, \`nova/v1/evt/music/stream\`
+**Publishes to:** \`nova/v1/evt/music/playback\`, \`nova/v1/evt/music/zone/{zone}\`
+
+---
+
+## Lighting Domain
+
+### @nova/lighting-provider
+
+**Responsibility:** Translate abstract lighting commands into device-specific API calls. Maintain a registry of known devices and their capabilities. No knowledge of zones, scenes, or schedules.
+
+**Device integrations:**
+
+*Philips Hue* — \`node-hue-api\` v5. Connects to the Hue Bridge via local LAN using the V2 REST API (not cloud, not the older V1). Supports color (XY color space), color temperature (1000–6500K), brightness, and per-light transition times. Bridge discovered via mDNS (\`_hue._tcp\`) or static IP in config. Supports both light groups and individual lights.
+
+*WLED* — Direct HTTP REST and WebSocket API. Full support for WLED's effect library (100+ built-in effects). WebSocket used for latency-sensitive real-time control (beat-reactive, game modes). Presets can be loaded by ID for instant scene switching.
+
+*Zigbee2MQTT* — Subscribes to \`zigbee2mqtt/{friendly_name}\` topics for state and publishes to \`zigbee2mqtt/{friendly_name}/set\` for control. This integration gives Nova access to the entire Zigbee device ecosystem: IKEA TRÅDFRI, Aqara, Sonoff, Sengled, Tuya Zigbee, etc. Requires a Zigbee coordinator (CC2652 USB stick recommended) and the \`nova-zigbee2mqtt\` container.
+
+*ESPHome* — Native API (protobuf) or HTTP REST. Best for custom LED strips built on ESP32/ESP8266. The native API uses long-lived TCP connections with push updates — very low latency.
+
+*Tuya (local)* — \`tuyapi\` for local LAN control without cloud dependency. Requires extracting the local key from the Tuya app (one-time process). Works for smart bulbs, LED strips, and plugs from dozens of Tuya-based brands.
+
+*Govee (local BLE)* — \`@abandonware/noble\` for direct BLE control of Govee lights that support local control. Avoids their cloud API entirely.
+
+**Device registry** (\`/etc/nova/lights.yaml\`, hot-reloaded on change via \`chokidar\`):
+
+\`\`\`yaml
+devices:
+  kitchen_ceiling:
+    label: "Kitchen Ceiling"
+    type: hue
+    bridge_ip: 192.168.1.10
+    light_id: 3
+    capabilities: [brightness, color_temp]
+    color_temp_range: [2000, 6500]
+
+  living_wled:
+    label: "Living Room LED Strip"
+    type: wled
+    host: 192.168.1.55
+    capabilities: [brightness, rgb, effects]
+
+  bedroom_strip:
+    label: "Bedroom Headboard Strip"
+    type: zigbee2mqtt
+    ieee: "0x00158d0004123456"
+    friendly_name: "bedroom_headboard"
+    capabilities: [brightness, rgb, color_temp]
+\`\`\`
+
+**Subscribes to:** \`nova/v1/cmd/lighting/device/#\`
+**Publishes to:** \`nova/v1/evt/lighting/device/{id}\`
+
+### @nova/lighting-router
+
+**Responsibility:** Manage lighting zones, scenes, and time-based effects. Translate high-level intent (activate scene "evening" in zone "living_room") into device-level commands dispatched through the provider.
+
+A **zone** is a named collection of device IDs. A **scene** is a named target state for any number of devices, including transition timing. Both are persisted in Redis and can be created or modified at runtime via the API without restarting anything.
+
+**Scene format** (stored in Redis as \`nova:config:lighting:scenes:{name}\`):
+
+\`\`\`json
+{
+  "name": "evening",
+  "label": "Evening",
+  "devices": {
+    "kitchen_ceiling": { "brightness": 45, "color_temp": 2700, "transition_ms": 2000 },
+    "living_wled":     { "brightness": 60, "rgb": [255, 130, 30], "transition_ms": 2000 },
+    "bedroom_strip":   { "brightness": 20, "color_temp": 2200, "transition_ms": 3000 }
+  }
+}
+\`\`\`
+
+**Built-in effects:**
+
+*Sunrise* — Gradually increases brightness from 0→100% and shifts color temperature from 1800K→5500K over a configurable duration (default: 30 minutes). Designed to work with the orchestrator's cron trigger for natural wake-up.
+
+*Circadian* — Continuously adjusts color temperature throughout the day based on a configurable curve anchored to local sunrise/sunset. Warm at dawn, cool and bright at noon, warm again at dusk. Runs as a background loop within the router. Can be applied per-zone independently.
+
+*Music reactive* — Subscribes to \`nova/v1/evt/music/beat\` and pulses device brightness or shifts hue in sync with detected beats. Configurable: pulse intensity, color palette, zone-specific behavior.
+
+*Presence-based dimming* — Listens for presence events (\`nova/v1/evt/presence/{zone}\`). If no presence is detected in a zone for a configurable idle timeout, dims lights to a configurable level. Returns to previous state on presence detection. Works with BLE presence (phone proximity) or motion sensors via Zigbee2MQTT.
+
+*Strobe / party* — Rapid color cycling with configurable BPM. For when you want to annoy the neighbors.
+
+**Subscribes to:** \`nova/v1/cmd/lighting/#\`, \`nova/v1/evt/music/beat\`, \`nova/v1/evt/presence/#\`, \`nova/v1/evt/env/sunrise\`, \`nova/v1/evt/env/sunset\`
+**Publishes to:** \`nova/v1/evt/lighting/zone/{zone}\`, \`nova/v1/evt/lighting/scene\`
+
+---
+
+## Orchestration
+
+### @nova/orchestrator
+
+**Responsibility:** React to events across all domains and execute multi-step automation sequences. The "if this then that" engine for Nova.
+
+The orchestrator is the only service that intentionally crosses domain boundaries. It subscribes to events from any domain and publishes commands to any domain. It is the glue between everything else.
+
+**Complete rule schema:**
+
+\`\`\`yaml
+rules:
+
+  - id: good-morning
+    name: "Good Morning"
+    description: "Sunrise effect + gentle music on weekday mornings"
+    enabled: true
+    trigger:
+      type: cron
+      expression: "0 7 * * 1-5"   # weekdays at 07:00
+    conditions:
+      - key: nova:state:presence:home
+        op: eq
+        value: "true"
+      - key: nova:state:system:mode
+        op: neq
+        value: "vacation"
+    actions:
+      - type: mqtt
+        topic: nova/v1/cmd/lighting/effect
+        payload: { effect: "sunrise", zone: "bedroom", duration_min: 20 }
+      - type: delay
+        ms: 300000               # 5 minutes after sunrise starts
+      - type: mqtt
+        topic: nova/v1/cmd/music/play
+        payload:
+          source: spotify
+          uri: "playlist:37i9dQZF1DX0UrRvztWcAU"
+          zone: bedroom
+          volume: 22
+          fade_in_ms: 5000
+
+  - id: departure
+    name: "All Off on Departure"
+    trigger:
+      type: mqtt
+      topic: nova/v1/evt/presence/home
+      match: { present: false }
+    conditions:
+      - key: nova:state:system:guest-mode
+        op: eq
+        value: "false"
+    actions:
+      - type: mqtt
+        topic: nova/v1/cmd/lighting/scene
+        payload: { scene: "off", zone: "all", transition_ms: 500 }
+      - type: mqtt
+        topic: nova/v1/cmd/music/stop
+        payload: { zone: "all" }
+      - type: mqtt
+        topic: nova/v1/cmd/system/set-mode
+        payload: { mode: "away" }
+
+  - id: movie-mode
+    name: "Movie Mode"
+    trigger:
+      type: webhook
+      path: /scene/movie
+    actions:
+      - type: mqtt
+        topic: nova/v1/cmd/lighting/scene
+        payload: { scene: "cinema", zone: "living_room", transition_ms: 3000 }
+      - type: mqtt
+        topic: nova/v1/cmd/music/volume
+        payload: { zone: "living_room", volume: 10, fade_ms: 2000 }
+      - type: log
+        message: "Movie mode activated"
+
+  - id: bedtime
+    name: "Bedtime"
+    trigger:
+      type: cron
+      expression: "30 22 * * *"
+    actions:
+      - type: repeat
+        times: 3
+        interval_ms: 2000
+        actions:
+          - type: mqtt
+            topic: nova/v1/cmd/lighting/pulse
+            payload: { zone: "living_room", color: [255, 200, 100] }
+      - type: delay
+        ms: 30000
+      - type: if
+        condition:
+          key: nova:state:lighting:zone:living_room
+          op: neq
+          value: "off"
+        then:
+          - type: mqtt
+            topic: nova/v1/cmd/lighting/scene
+            payload: { scene: "night", zone: "all", transition_ms: 5000 }
+\`\`\`
+
+**Trigger types in detail:**
+
+| Type | Description | Config |
+|---|---|---|
+| \`cron\` | Time-based scheduling | Standard 5/6-field cron expression via \`node-cron\` |
+| \`mqtt\` | React to any MQTT event | Topic + optional payload filter |
+| \`sunrise\` / \`sunset\` | Astronomical events | Lat/lon from env var; uses \`suncalc\` |
+| \`webhook\` | External HTTP trigger | Path registered on the gateway |
+| \`state_change\` | Redis state transition | Watch a Redis key for a value change |
+| \`sequence_complete\` | Chained automation | Fires when another rule finishes |
+| \`device_online\` | Device connects | e.g., your phone joins the home WiFi |
+
+**Action types in detail:**
+
+| Type | Description |
+|---|---|
+| \`mqtt\` | Publish a message to a topic |
+| \`delay\` | Wait N milliseconds before next action |
+| \`repeat\` | Loop a block of actions N times or until a condition |
+| \`if/then/else\` | Branch based on a Redis state condition |
+| \`log\` | Emit a structured log event |
+| \`set_state\` | Write directly to a Redis key |
+| \`notify\` | Send a push notification (via ntfy.sh or Gotify) |
+
+---
+
+## Control Layer
+
+### @nova/ctrl/gateway
+
+The control gateway is the **single choke point** between all external control surfaces and the MQTT bus. Nothing publishes to \`nova/v1/cmd/#\` without going through the gateway — this is enforced at both the application layer and the MQTT ACL level.
+
+**Validation.** Every inbound NovaCommand is validated against a JSON Schema compiled by \`ajv\` in strict mode. Schema definitions live in \`@nova/common/schemas\`. Invalid commands are rejected with a structured error — they never touch the bus. This catches typos, missing required fields, and out-of-range values at the perimeter.
+
+**Authorization.** A capability map in Redis defines what each surface is allowed to do:
+
+\`\`\`json
+{
+  "surface": "bluetooth",
+  "allow": ["music.*", "lighting.scene", "lighting.volume"],
+  "deny":  ["system.*", "orchestrator.*", "lighting.effect.strobe"]
+}
+\`\`\`
+
+Pattern matching via \`micromatch\`. The \`deny\` list always takes precedence. Capabilities are evaluated per-session so a guest HTTP session can have restricted permissions compared to an admin session on the same adapter.
+
+**Normalization.** Adapters may represent the same intent with slightly different field names or payload shapes. The gateway normalizes everything to the canonical \`NovaCommand\` envelope before publishing. Normalization rules live in the route config, not hardcoded.
+
+**State fanout.** The gateway subscribes to all \`nova/v1/evt/#\` topics and maintains a full current-state snapshot in memory (populated from Redis on startup). When a WebSocket client connects, the gateway pushes an immediate \`state_snapshot\` message. Subsequently, delta updates are pushed as events arrive. Clients never need to poll. The in-memory snapshot means state reads are sub-millisecond even under high event load.
+
+**Rate limiting.** Per-surface configurable token bucket (burst capacity + refill rate). A buggy BLE client or accidentally-looping script cannot flood the bus.
+
+**Command routing table** (\`/etc/nova/gateway-routes.yaml\`):
+
+\`\`\`yaml
+routes:
+  - domain: music
+    action: play
+    topic: nova/v1/cmd/music/play
+  - domain: music
+    action: stop
+    topic: nova/v1/cmd/music/stop
+  - domain: music
+    action: volume
+    topic: nova/v1/cmd/music/volume
+  - domain: lighting
+    action: setScene
+    topic: nova/v1/cmd/lighting/scene
+  - domain: lighting
+    action: setDevice
+    topic: nova/v1/cmd/lighting/device
+  - domain: orchestrator
+    action: trigger
+    topic: nova/v1/cmd/orchestrator/trigger
+    require_capability: orchestrator.trigger
+  - domain: system
+    action: reload
+    topic: nova/v1/cmd/system/reload
+    require_capability: system.admin
+\`\`\`
+
+### Internal Command Envelope (@nova/common)
+
+\`\`\`typescript
+interface NovaCommand {
+  surface:    string;                 // "http" | "bluetooth" | "homekit" | "cli"
+  sessionId?: string;                 // for auditing and rate limit buckets
+  domain:     string;                 // "music" | "lighting" | "system"
+  action:     string;                 // "play" | "setScene" | "setVolume"
+  payload:    Record<string, unknown>;
+  timestamp:  number;                 // unix ms
+  requestId:  string;                 // UUIDv4, for ack correlation
+}
+
+interface NovaEvent {
+  domain:    string;
+  event:     string;
+  payload:   Record<string, unknown>;
+  timestamp: number;
+  serviceId: string;                  // "nova.music-provider" etc.
+  version:   number;                  // monotonic counter per service
+}
+
+interface NovaAck {
+  requestId: string;
+  status:    'accepted' | 'rejected' | 'error';
+  reason?:   string;
+  timestamp: number;
+}
+\`\`\`
+
+### @nova/adapter-http
+
+Exposes Nova to the web app and external REST API consumers. Fastify handles both REST and WebSocket on the same port.
+
+**REST endpoints:**
+
+\`\`\`
+GET    /api/v1/state                        Full state snapshot from Redis
+GET    /api/v1/state/:domain                Domain state (music, lighting, etc.)
+POST   /api/v1/cmd/:domain/:action          Send a command
+GET    /api/v1/music/zones                  List zones + current playback state
+POST   /api/v1/music/play                   Start playback
+POST   /api/v1/music/stop                   Stop playback
+PATCH  /api/v1/music/volume                 Adjust volume
+GET    /api/v1/music/queue                  Get current queue
+POST   /api/v1/music/queue/next             Skip to next track
+GET    /api/v1/lighting/scenes              List all scenes
+POST   /api/v1/lighting/scene              Activate a scene
+GET    /api/v1/lighting/zones               List lighting zones and state
+PATCH  /api/v1/lighting/device/:id          Direct device control
+GET    /api/v1/automations                  List all rules
+PATCH  /api/v1/automations/:id              Enable/disable a rule
+POST   /api/v1/automations/:id/trigger      Manually trigger a rule
+GET    /api/v1/health                       Service health (liveness/readiness)
+GET    /api/v1/metrics                      Prometheus metrics endpoint
+POST   /webhook/:ruleName                   Trigger an orchestrator webhook rule
+\`\`\`
+
+**WebSocket protocol (binary JSON frames):**
+
+\`\`\`json
+// Client subscribes to domains
+{ "type": "subscribe", "domains": ["music", "lighting", "presence"] }
+
+// Server: immediate full snapshot
+{ "type": "state_snapshot", "state": { "music": {...}, "lighting": {...} } }
+
+// Server: incremental deltas
+{ "type": "state_delta", "domain": "music", "key": "zone.kitchen",
+  "payload": { "playing": true, "volume": 55, "track": {...} } }
+
+// Client sends command
+{ "type": "command", "domain": "lighting", "action": "setScene",
+  "payload": { "scene": "evening", "zone": "all" }, "requestId": "abc-123" }
+
+// Server acknowledges
+{ "type": "ack", "requestId": "abc-123", "status": "accepted" }
+\`\`\`
+
+Authentication: Bearer token in the \`Authorization\` header for REST, passed in the initial WebSocket handshake query parameter or first message for WS.
+
+### @nova/adapter-bluetooth
+
+Exposes Nova control over BLE. Primary use case: phone-as-remote when WiFi is unreliable, custom BLE wall buttons, or low-power BLE remotes.
+
+**GATT service layout:**
+
+| Characteristic | UUID | Properties | Description |
+|---|---|---|---|
+| Command | \`0xN001\` | Write WithoutResponse, Write | NovaCommand JSON, chunked |
+| Event stream | \`0xN002\` | Notify | NovaEvent JSON, chunked |
+| State snapshot | \`0xN003\` | Read | Current state JSON (compressed) |
+| Auth | \`0xN004\` | Write | Bearer token for session auth |
+| Chunk control | \`0xN005\` | Write, Notify | Chunked transfer protocol for >MTU payloads |
+
+BLE MTU is typically 517 bytes on modern devices. The adapter implements a simple chunked transfer protocol for larger JSON payloads: a sequence number + total count header prepended to each 500-byte chunk. The receiver reassembles before parsing.
+
+**Docker configuration:**
+
+\`\`\`yaml
+nova-adapter-bt:
+  build: ./packages/adapter-bluetooth
+  network_mode: host            # required for BLE
+  privileged: true
+  cap_add: [NET_ADMIN, SYS_ADMIN]
+  devices: [/dev/bus/usb]
+  volumes: [/var/run/dbus:/var/run/dbus]
+  environment:
+    GATEWAY_URL: http://localhost:7100
+\`\`\`
+
+If Docker BLE is unreliable on your hardware (common on Raspberry Pi 3B with the onboard Bluetooth stack), run the adapter directly as a systemd service that connects to the gateway over loopback. The \`@nova/adapter-bluetooth\` package works identically in both modes.
+
+### @nova/adapter-homekit
+
+Bridges Nova to Apple HomeKit using \`hap-node\`. Zero Apple developer account required. This gives Siri voice control, iOS Home app widgets, and Shortcuts integration for free.
+
+**Accessory mappings:**
+
+| Nova concept | HomeKit type | Characteristics mapped |
+|---|---|---|
+| Dimmable light zone | Lightbulb | On/Off, Brightness |
+| Color temp light | Lightbulb + Color Temp | On/Off, Brightness, Color Temp |
+| Full RGB light | Extended Color Light | On/Off, Brightness, Hue, Saturation |
+| Music zone | Smart Speaker | Play/Pause, Volume, Track info |
+| Presence sensor | Occupancy Sensor | Occupancy Detected |
+| Automation trigger | Stateless Switch | Single/double/long press |
+
+The adapter subscribes to \`nova/v1/evt/#\` and pushes characteristic value updates into the HAP layer as state changes. HomeKit characteristic writes (from Siri or Home app) are translated into NovaCommands and forwarded to the gateway.
+
+### @nova/adapter-cli
+
+A developer-focused CLI for direct system interaction via SSH. Built with \`commander\`.
+
+\`\`\`bash
+# Global install or npx
+npm i -g @nova/adapter-cli
+
+nova music play --source spotify --uri playlist:morning --zone kitchen
+nova music volume --zone all --level 40
+nova music skip --zone living_room
+nova lighting scene evening --zone living_room --transition 3000
+nova lighting device kitchen_ceiling --brightness 75 --kelvin 2700
+nova lighting effect sunrise --zone bedroom --duration 30
+nova events watch --domain music               # stream live MQTT events to stdout
+nova events watch --topic "nova/v1/evt/#"      # raw topic subscription
+nova state get --domain lighting               # dump current lighting state
+nova state get --key nova:state:music:zone:kitchen
+nova rules list                                # show all rules + enabled status
+nova rules trigger good-morning                # manually fire an automation
+nova rules enable movie-mode
+nova rules disable bedtime
+nova debug mqtt --publish nova/v1/cmd/music/stop '{"zone":"all"}'
+\`\`\`
+
+---
+
+## @nova/common — Shared Package
+
+Every service imports from this package. It is the single source of truth for all shared contracts. Lives in the monorepo root, referenced via npm workspaces.
+
+\`\`\`
+@nova/common/
+├── src/
+│   ├── topics.ts          MQTT topic constants and builders
+│   ├── types.ts           NovaCommand, NovaEvent, NovaAck, all domain types
+│   ├── redis-keys.ts      Redis key builders (type-safe)
+│   ├── logger.ts          pino factory with service context + request ID
+│   ├── schemas/
+│   │   ├── music.ts       AJV schemas for all music command payloads
+│   │   ├── lighting.ts    AJV schemas for lighting command payloads
+│   │   ├── system.ts      AJV schemas for system commands
+│   │   └── index.ts       Compiled validator cache
+│   ├── utils.ts           sleep(), retry(), chunk(), slugify()
+│   └── errors.ts          Typed error classes (ValidationError, AuthError, etc.)
+\`\`\`
+
+\`\`\`typescript
+// topics.ts — never type topic strings manually elsewhere
+export const TOPICS = {
+  CMD: {
+    MUSIC: {
+      PLAY:    'nova/v1/cmd/music/play',
+      STOP:    'nova/v1/cmd/music/stop',
+      VOLUME:  'nova/v1/cmd/music/volume',
+      SKIP:    'nova/v1/cmd/music/skip',
+      ZONE:    'nova/v1/cmd/music/zone',
+      RESOLVE: 'nova/v1/cmd/music/resolve',
+    },
+    LIGHTING: {
+      SCENE:   'nova/v1/cmd/lighting/scene',
+      DEVICE:  (id: string) => \`nova/v1/cmd/lighting/device/\${id}\`,
+      EFFECT:  'nova/v1/cmd/lighting/effect',
+      PULSE:   'nova/v1/cmd/lighting/pulse',
+    },
+    ORCHESTRATOR: {
+      TRIGGER: 'nova/v1/cmd/orchestrator/trigger',
+    },
+    SYSTEM: {
+      RELOAD:  'nova/v1/cmd/system/reload',
+      MODE:    'nova/v1/cmd/system/set-mode',
+    },
+  },
+  EVT: {
+    MUSIC: {
+      STREAM:  'nova/v1/evt/music/stream',
+      PLAYING: 'nova/v1/evt/music/playing',
+      BEAT:    'nova/v1/evt/music/beat',
+      META:    'nova/v1/evt/music/meta',
+      ZONE:    (z: string) => \`nova/v1/evt/music/zone/\${z}\`,
+    },
+    LIGHTING: {
+      ZONE:    (z: string) => \`nova/v1/evt/lighting/zone/\${z}\`,
+      DEVICE:  (id: string) => \`nova/v1/evt/lighting/device/\${id}\`,
+      SCENE:   'nova/v1/evt/lighting/scene',
+    },
+    ENV: {
+      SUNRISE: 'nova/v1/evt/env/sunrise',
+      SUNSET:  'nova/v1/evt/env/sunset',
+    },
+    PRESENCE: {
+      HOME:    'nova/v1/evt/presence/home',
+      ZONE:    (z: string) => \`nova/v1/evt/presence/\${z}\`,
+    },
+  },
+} as const;
+\`\`\`
+
+---
+
+## Monorepo Structure
+
+\`\`\`
+nova/
+├── packages/
+│   ├── common/              @nova/common
+│   ├── ctrl-gateway/        @nova/ctrl/gateway
+│   ├── adapter-http/        @nova/adapter-http
+│   ├── adapter-bluetooth/   @nova/adapter-bluetooth
+│   ├── adapter-homekit/     @nova/adapter-homekit
+│   ├── adapter-cli/         @nova/adapter-cli
+│   ├── music-provider/      @nova/music-provider
+│   ├── music-router/        @nova/music-router
+│   ├── lighting-provider/   @nova/lighting-provider
+│   ├── lighting-router/     @nova/lighting-router
+│   ├── orchestrator/        @nova/orchestrator
+│   └── state/               @nova/state
+├── infra/
+│   ├── mosquitto/           mosquitto.conf, passwd, acl
+│   ├── redis/               redis.conf
+│   ├── prometheus/          prometheus.yml, alert rules
+│   ├── loki/                loki-config.yaml
+│   └── grafana/             provisioned dashboards
+├── config/                  Volume-mounted into containers
+│   ├── music-zones.yaml
+│   ├── lights.yaml
+│   ├── orchestrator.yaml    All automation rules
+│   ├── gateway-routes.yaml
+│   ├── capabilities.yaml    Surface auth caps
+│   ├── effects/             Custom lighting effect scripts
+│   └── scenes/              Scene definition files
+├── docker-compose.yml
+├── docker-compose.override.yml
+├── .env.example
+├── package.json             Workspace root
+├── turbo.json               Turborepo build pipeline
+└── tsconfig.base.json       Shared TypeScript config
+\`\`\`
+
+Use **Turborepo** for build orchestration. It understands the inter-package dependency graph and only rebuilds what changed. The pipeline:
+
+\`\`\`json
+{
+  "pipeline": {
+    "build":  { "dependsOn": ["^build"], "outputs": ["dist/**"] },
+    "test":   { "dependsOn": ["build"] },
+    "lint":   {},
+    "docker": { "dependsOn": ["build"] }
+  }
+}
+\`\`\`
+
+---
+
+## Docker Compose Layout
+
+\`\`\`yaml
+version: "3.9"
+
+networks:
+  nova-net:
+    driver: bridge
+
+volumes:
+  mosquitto-data:
+  redis-data:
+  snapcast-data:
+  grafana-data:
+
+services:
+
+  # Infrastructure
+  nova-broker:
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./infra/mosquitto:/mosquitto/config:ro
+      - mosquitto-data:/mosquitto/data
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-redis:
+    image: redis:7-alpine
+    command: redis-server /etc/redis.conf
+    volumes:
+      - ./infra/redis/redis.conf:/etc/redis.conf:ro
+      - redis-data:/data
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-state:
+    build: ./packages/state
+    environment:
+      MQTT_URL: mqtt://nova-gateway:mqtt@nova-broker:1883
+      REDIS_URL: redis://nova-redis:6379
+    depends_on: [nova-broker, nova-redis]
+    networks: [nova-net]
+    restart: unless-stopped
+
+  # Control layer
+  nova-ctrl-gateway:
+    build: ./packages/ctrl-gateway
+    environment:
+      MQTT_URL: mqtt://nova-gateway:mqtt@nova-broker:1883
+      REDIS_URL: redis://nova-redis:6379
+    depends_on: [nova-broker, nova-redis]
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-adapter-http:
+    build: ./packages/adapter-http
+    ports: ["7000:7000"]
+    environment:
+      GATEWAY_URL: http://nova-ctrl-gateway:7100
+      JWT_SECRET: \${JWT_SECRET}
+    depends_on: [nova-ctrl-gateway]
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-adapter-bt:
+    build: ./packages/adapter-bluetooth
+    network_mode: host
+    privileged: true
+    cap_add: [NET_ADMIN, SYS_ADMIN]
+    devices: [/dev/bus/usb]
+    volumes: [/var/run/dbus:/var/run/dbus]
+    environment:
+      GATEWAY_URL: http://localhost:7100
+    restart: unless-stopped
+
+  # Music
+  nova-music-provider:
+    build: ./packages/music-provider
+    volumes:
+      - /mnt/music:/music:ro
+      - ./config:/etc/nova:ro
+    environment:
+      MQTT_URL: mqtt://nova-music-provider:mqtt@nova-broker:1883
+      SPOTIFY_CLIENT_ID: \${SPOTIFY_CLIENT_ID}
+      SPOTIFY_CLIENT_SECRET: \${SPOTIFY_CLIENT_SECRET}
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-music-router:
+    build: ./packages/music-router
+    volumes: [./config:/etc/nova:ro]
+    environment:
+      MQTT_URL: mqtt://nova-music-router:mqtt@nova-broker:1883
+      REDIS_URL: redis://nova-redis:6379
+      SNAPCAST_HOST: nova-snapcast
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-snapcast:
+    image: saiyato/snapserver:latest
+    ports: ["1704:1704", "1705:1705"]
+    volumes: [snapcast-data:/var/lib/snapserver]
+    networks: [nova-net]
+    restart: unless-stopped
+
+  # Lighting
+  nova-lighting-provider:
+    build: ./packages/lighting-provider
+    volumes: [./config:/etc/nova:ro]
+    environment:
+      MQTT_URL: mqtt://nova-light-prov:mqtt@nova-broker:1883
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-lighting-router:
+    build: ./packages/lighting-router
+    volumes: [./config:/etc/nova:ro]
+    environment:
+      MQTT_URL: mqtt://nova-light-router:mqtt@nova-broker:1883
+      REDIS_URL: redis://nova-redis:6379
+    networks: [nova-net]
+    restart: unless-stopped
+
+  # Automation
+  nova-orchestrator:
+    build: ./packages/orchestrator
+    volumes: [./config:/etc/nova:ro]
+    environment:
+      MQTT_URL: mqtt://nova-orchestrator:mqtt@nova-broker:1883
+      REDIS_URL: redis://nova-redis:6379
+      LAT: \${HOME_LAT}
+      LON: \${HOME_LON}
+    networks: [nova-net]
+    restart: unless-stopped
+
+  # Observability
+  nova-prometheus:
+    image: prom/prometheus:latest
+    volumes: [./infra/prometheus:/etc/prometheus:ro]
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-grafana:
+    image: grafana/grafana:latest
+    ports: ["3000:3000"]
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./infra/grafana:/etc/grafana/provisioning:ro
+    networks: [nova-net]
+    restart: unless-stopped
+
+  # Third-party
+  nova-zigbee2mqtt:
+    image: koenkk/zigbee2mqtt:latest
+    volumes: [./infra/zigbee2mqtt:/app/data]
+    devices: [/dev/ttyACM0:/dev/ttyACM0]
+    environment:
+      ZIGBEE2MQTT_CONFIG_MQTT_SERVER: mqtt://nova-broker:1883
+    networks: [nova-net]
+    restart: unless-stopped
+\`\`\`
+
+---
+
+## Complete Package Reference
+
+| Package | Purpose |
+|---|---|
+| \`mqtt\` | MQTT client — used by every service |
+| \`ioredis\` | Redis client with cluster support |
+| \`fastify\` | HTTP server (adapter-http, internal APIs) |
+| \`@fastify/websocket\` | WebSocket support |
+| \`@fastify/cors\` | CORS headers |
+| \`@fastify/rate-limit\` | HTTP rate limiting |
+| \`@fastify/jwt\` | JWT auth middleware |
+| \`ajv\` | JSON schema validation (strict mode) |
+| \`micromatch\` | Glob pattern matching for capability ACLs |
+| \`pino\` | Structured JSON logging |
+| \`pino-pretty\` | Dev-mode log formatting |
+| \`prom-client\` | Prometheus metrics exposition |
+| \`spotify-web-api-node\` | Spotify OAuth2 + track/playlist metadata |
+| \`play-dl\` | YouTube, SoundCloud, Spotify stream extraction |
+| \`fluent-ffmpeg\` | Audio transcoding (FLAC→MP3, resampling) |
+| \`music-metadata\` | Audio file tag parsing (ID3, FLAC, etc.) |
+| \`meyda\` | Real-time audio analysis (beat detection) |
+| \`node-sonos\` | Sonos zone group control |
+| \`castv2\` | Google Cast / Chromecast control |
+| \`nodetunes\` | AirPlay 1 receiver/sender |
+| \`node-hue-api\` | Philips Hue Bridge V2 API |
+| \`tuyapi\` | Tuya local LAN control |
+| \`hap-node\` | HomeKit HAP protocol |
+| \`@abandonware/noble\` | BLE central role (scanner + GATT) |
+| \`node-cron\` | Cron expression scheduling |
+| \`suncalc\` | Astronomical sunrise/sunset calculation |
+| \`chokidar\` | File system watch (hot config reload) |
+| \`js-yaml\` | YAML config file parsing |
+| \`zod\` | Runtime TypeScript type validation |
+| \`uuid\` | Request ID generation |
+| \`dotenv\` | Environment variable loading |
+| \`commander\` | CLI argument parsing (adapter-cli) |
+| \`turbo\` | Monorepo build orchestration |
+| \`vitest\` | Unit testing framework |
+| \`testcontainers\` | Integration tests with real Docker containers |
+
+---
+
+## Security Posture
+
+**Network isolation.** All Nova services communicate within \`nova-net\`. The only external-facing surface is \`nova-adapter-http\` on port 7000. The MQTT broker, Redis, and all domain services are unreachable from outside the Docker network.
+
+**MQTT authentication and ACLs.** Every service has its own credentials. ACLs in Mosquitto's \`acl\` file restrict each service to the minimum required publish/subscribe permissions. The gateway is the only service with broad publish rights to \`nova/v1/cmd/#\`.
+
+**Gateway as sole enforcer.** No adapter can bypass the gateway to publish commands directly to MQTT — MQTT ACLs prevent it. All authorization logic lives in exactly one place. This is the most important security invariant in the system.
+
+**External remote access.** Do not expose any Nova port to the public internet. The recommended approach is a **WireGuard VPN** to your home network. WireGuard is fast, audited, and trivial to set up. The Nova web UI becomes accessible on \`http://nova.home:7000\` for any connected device. Alternatively, **Cloudflare Tunnel** (zero config, no port forwarding) with \`cloudflared\` proxying to the HTTP adapter.
+
+**HTTPS.** Even on the local network, serve the HTTP adapter behind **Caddy** with automatic TLS using a local CA (\`mkcert\`). This prevents token sniffing on shared WiFi and gets you HTTP/2 for free.
+
+**Secrets.** API keys (Spotify, etc.) and JWT secrets are environment variables injected at runtime. Never in Docker images. Use \`.env\` for local dev (git-ignored). Use Docker secrets or a secrets manager like Vault in production.
+
+**Container hardening.** All containers run as non-root users (specified in Dockerfiles). Only the BLE adapter requires \`privileged\` — keep it minimal and consider running it as a systemd service on the host instead.
+
+---
+
+## Development Workflow
+
+\`\`\`bash
+# Clone and install
+git clone https://github.com/you/nova && cd nova
+npm install
+cp .env.example .env     # fill in SPOTIFY_CLIENT_ID, etc.
+
+# Spin up infrastructure only (broker, redis, snapcast)
+docker compose up nova-broker nova-redis nova-snapcast -d
+
+# Run a single service locally with hot-reload
+cd packages/music-provider
+npm run dev              # uses tsx --watch
+
+# Run everything
+docker compose up --build
+
+# Watch all MQTT traffic — your most important debug tool
+docker exec nova-broker mosquitto_sub -v -t 'nova/#' \
+  -u admin -P \$(cat infra/mosquitto/passwd | grep admin | cut -d: -f2)
+
+# Use MQTT Explorer (GUI app) for a visual topic tree
+\`\`\`
+
+**Per-service Dockerfile pattern:**
+
+\`\`\`dockerfile
+FROM node:20-alpine AS base
+WORKDIR /app
+
+# Install workspace root + this package's deps only (using turbo prune)
+FROM base AS deps
+COPY package.json turbo.json ./
+COPY packages/common/package.json packages/common/
+COPY packages/music-provider/package.json packages/music-provider/
+RUN npm install --workspace=@nova/music-provider
+
+FROM base AS build
+COPY --from=deps /app/node_modules ./node_modules
+COPY packages/common packages/common
+COPY packages/music-provider packages/music-provider
+RUN npm run build --workspace=@nova/music-provider
+
+FROM node:20-alpine AS runner
+WORKDIR /app
+RUN adduser -D nova
+COPY --from=build --chown=nova:nova /app/packages/music-provider/dist ./dist
+COPY --from=build --chown=nova:nova /app/node_modules ./node_modules
+USER nova
+CMD ["node", "dist/index.js"]
+\`\`\`
+
+**Testing strategy:**
+
+Unit tests (\`vitest\`) mock MQTT and Redis with in-memory fakes defined in \`@nova/common/testing\`. Integration tests use \`testcontainers\` to spin up a real Mosquitto and Redis, publish test events, and assert the correct commands appear on the bus within a timeout. This catches inter-service contract bugs without needing the full stack running.
+
+---
+
+## Adding a New Domain
+
+Nova is designed so that adding a new domain (climate/HVAC, security cameras, door locks, presence detection, energy monitoring) requires changes in only the obvious places:
+
+1. Add domain constants to \`@nova/common/topics.ts\` and types to \`types.ts\`
+2. Add JSON schemas to \`@nova/common/schemas/{domain}.ts\`
+3. Create \`@nova/provider-{domain}\` package (device drivers)
+4. Create \`@nova/router-{domain}\` package (zone/scene logic)
+5. Add gateway routes to \`/config/gateway-routes.yaml\`
+6. Add Docker services to \`docker-compose.yml\`
+7. Write orchestrator rules in \`/config/orchestrator.yaml\`
+
+The control layer, gateway, state store, adapters, observability stack, and all existing domain services require zero changes. The bus-centric architecture pays for itself here.
+
+---
+
+## Roadmap
+
+| Feature | Priority | Notes |
+|---|---|---|
+| Nova web UI (React + Vite) | High | Consumes adapter-http WebSocket |
+| Voice control (Whisper local STT) | High | Run whisper.cpp in Docker as a nova-adapter-voice service |
+| Security cameras (Frigate NVR) | High | Frigate publishes MQTT events natively — easy integration |
+| Climate / HVAC control | Medium | New domain following the established pattern |
+| Energy monitoring (Shelly EM) | Medium | Shelly speaks MQTT natively |
+| Door locks (Z-Wave via Zwave-JS) | Medium | Zwave-JS also has native MQTT integration |
+| Mobile app (React Native) | Low | Consumes adapter-http REST + WebSocket |
+| Presence detection (RSSI BLE) | Medium | nova-adapter-bt can scan for known devices |
+| Plug-in system for providers | Medium | Allow community-contributed device drivers |
+| Multi-site federation | Low | MQTT bridge between two Nova instances |
+| AI scene generation | Low | LLM prompt → scene config via the REST API |
+| Predictive automations | Low | Learn patterns from event logs, suggest rules |
+`;
+// ═══════════════════════════════════════════════════════════════════
+//  END MARKDOWN
+// ═══════════════════════════════════════════════════════════════════
+
+const textarea  = document.getElementById('md-src');
+const previewEl = document.getElementById('preview-content');
+const scrollEl  = document.getElementById('preview-scroll');
+const shellEl   = document.getElementById('shell');
+const navTree   = document.getElementById('nav-tree');
+
+textarea.value = MARKDOWN.trim();
+marked.setOptions({ breaks: false, gfm: true });
+
+// ── HIERARCHY DIAGRAM HTML ────────────────────────────────────────
+const DIAGRAM_HTML = `
+<div class="nova-diagram">
+
+  <!-- CONTROL LAYER -->
+  <div class="dia-layer control">
+    <div class="dia-layer-title"><span class="ltpip"></span>Control Layer</div>
+    <div class="dia-layer-body">
+
+      <!-- Surface chips -->
+      <div class="dia-row">
+        <div class="dia-chip">🌐 Web App</div>
+        <div class="dia-chip">⚡ REST API</div>
+        <div class="dia-chip">📡 Bluetooth</div>
+        <div class="dia-chip">🍎 HomeKit</div>
+        <div class="dia-chip">💻 CLI</div>
+      </div>
+
+      <div class="dia-row-connector"></div>
+
+      <!-- Adapter cards -->
+      <div class="dia-row">
+        <div class="dia-card control">
+          <div class="dia-card-name">HTTP Adapter</div>
+          <div class="dia-card-pkg">@nova/adapter-http</div>
+          <div class="dia-card-desc">Fastify REST + WebSocket. State streaming to web clients.</div>
+        </div>
+        <div class="dia-card control">
+          <div class="dia-card-name">BLE Adapter</div>
+          <div class="dia-card-pkg">@nova/adapter-bluetooth</div>
+          <div class="dia-card-desc">GATT service. Phone-as-remote. Chunked JSON over BLE.</div>
+        </div>
+        <div class="dia-card control">
+          <div class="dia-card-name">HomeKit Adapter</div>
+          <div class="dia-card-pkg">@nova/adapter-homekit</div>
+          <div class="dia-card-desc">HAP protocol bridge. Siri + iOS Home app. hap-node.</div>
+        </div>
+        <div class="dia-card control">
+          <div class="dia-card-name">CLI Adapter</div>
+          <div class="dia-card-pkg">@nova/adapter-cli</div>
+          <div class="dia-card-desc">SSH-friendly terminal control. Event streaming to stdout.</div>
+        </div>
+      </div>
+
+      <div class="dia-row-connector"></div>
+
+      <!-- Gateway -->
+      <div class="dia-row">
+        <div class="dia-card gateway" style="max-width:480px;width:100%">
+          <div class="dia-card-name">Control Gateway</div>
+          <div class="dia-card-pkg">@nova/ctrl/gateway</div>
+          <div class="dia-card-desc">Single choke point. Validates · Authorizes · Normalizes · Rate-limits. Only surface allowed to publish to nova/v1/cmd/#.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MQTT connector -->
+  <div class="dia-connector mqtt">
+    <span class="dia-connector-label">nova/v1/cmd/… (MQTT)</span>
+  </div>
+
+  <!-- ORCHESTRATION LAYER -->
+  <div class="dia-layer orchestration">
+    <div class="dia-layer-title"><span class="ltpip"></span>Orchestration</div>
+    <div class="dia-layer-body">
+      <div class="dia-row">
+        <div class="dia-card orch" style="max-width:480px;width:100%">
+          <div class="dia-card-name">Orchestrator</div>
+          <div class="dia-card-pkg">@nova/orchestrator</div>
+          <div class="dia-card-desc">Rules engine. Cron · MQTT · webhook · sunrise/sunset triggers. Multi-step action sequences with delay, branch, repeat. The only service that crosses domain boundaries by design.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MQTT connector -->
+  <div class="dia-connector mqtt">
+    <span class="dia-connector-label">nova/v1/cmd/… · nova/v1/evt/… (MQTT)</span>
+  </div>
+
+  <!-- DOMAIN LAYER -->
+  <div class="dia-layer" style="border-color:rgba(255,140,66,.15)">
+    <div class="dia-layer-title" style="background:rgba(255,140,66,.05);color:var(--o)">
+      <span class="ltpip" style="background:var(--o)"></span>Domain Services
+    </div>
+    <div class="dia-layer-body">
+      <div class="dia-row" style="align-items:stretch">
+
+        <!-- Music domain -->
+        <div class="dia-domain">
+          <div class="dia-domain-title" style="color:var(--o)">🎵 Music Domain</div>
+          <div class="dia-card music">
+            <div class="dia-card-name">Music Router</div>
+            <div class="dia-card-pkg">@nova/music-router</div>
+            <div class="dia-card-desc">Zones · volume · crossfade · EQ · grouping. Talks to Sonos, Snapcast, Chromecast, AirPlay.</div>
+          </div>
+          <div class="dia-connector" style="height:20px"></div>
+          <div class="dia-card music">
+            <div class="dia-card-name">Music Provider</div>
+            <div class="dia-card-pkg">@nova/music-provider</div>
+            <div class="dia-card-desc">Source mux. Spotify · YouTube · SoundCloud · local files · radio. Outputs stream URL + metadata.</div>
+          </div>
+        </div>
+
+        <!-- Lighting domain -->
+        <div class="dia-domain">
+          <div class="dia-domain-title" style="color:var(--y)">💡 Lighting Domain</div>
+          <div class="dia-card lighting">
+            <div class="dia-card-name">Lighting Router</div>
+            <div class="dia-card-pkg">@nova/lighting-router</div>
+            <div class="dia-card-desc">Scenes · zones · effects. Sunrise · circadian · music-reactive · presence-dim.</div>
+          </div>
+          <div class="dia-connector" style="height:20px"></div>
+          <div class="dia-card lighting">
+            <div class="dia-card-name">Lighting Provider</div>
+            <div class="dia-card-pkg">@nova/lighting-provider</div>
+            <div class="dia-card-desc">Device driver layer. Hue · WLED · Zigbee2MQTT · ESPHome · Tuya · Govee.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- connector -->
+  <div class="dia-connector">
+    <span class="dia-connector-label" style="color:var(--g)">nova/v1/evt/… (MQTT)</span>
+  </div>
+
+  <!-- INFRASTRUCTURE LAYER -->
+  <div class="dia-layer infra">
+    <div class="dia-layer-title"><span class="ltpip"></span>Infrastructure</div>
+    <div class="dia-layer-body">
+      <div class="dia-infra-grid">
+        <div class="dia-card infra">
+          <div class="dia-card-name">Broker</div>
+          <div class="dia-card-pkg">nova-broker</div>
+          <div class="dia-card-desc">Mosquitto MQTT. ACL-enforced. Persistence. The nervous system.</div>
+        </div>
+        <div class="dia-card infra">
+          <div class="dia-card-name">State Store</div>
+          <div class="dia-card-pkg">nova-redis + @nova/state</div>
+          <div class="dia-card-desc">Redis 7 AOF. MQTT→Redis sidecar. Single source of truth.</div>
+        </div>
+        <div class="dia-card infra">
+          <div class="dia-card-name">Snapcast</div>
+          <div class="dia-card-pkg">nova-snapcast</div>
+          <div class="dia-card-desc">Multi-room audio sync server. Near-perfect timing across zones.</div>
+        </div>
+        <div class="dia-card infra">
+          <div class="dia-card-name">Zigbee Bridge</div>
+          <div class="dia-card-pkg">nova-zigbee2mqtt</div>
+          <div class="dia-card-desc">Zigbee coordinator → MQTT. IKEA, Aqara, Sonoff and more. Optional.</div>
+        </div>
+        <div class="dia-card infra">
+          <div class="dia-card-name">Metrics</div>
+          <div class="dia-card-pkg">nova-prometheus</div>
+          <div class="dia-card-desc">Prometheus scraper + Grafana dashboards. Command latency, zone state, error rates.</div>
+        </div>
+        <div class="dia-card infra">
+          <div class="dia-card-name">Logs</div>
+          <div class="dia-card-pkg">nova-loki</div>
+          <div class="dia-card-desc">Loki + Promtail + Grafana. Structured JSON from all services.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+`;
+
+// ── RENDER ───────────────────────────────────────────────────────
+function render() {
+  let html = marked.parse(textarea.value);
+  // swap the sentinel comment for the real diagram
+  html = html.replace(/<!--\s*HIERARCHY_DIAGRAM\s*-->/g, DIAGRAM_HTML);
+  previewEl.innerHTML = html;
+  addIds();
+  buildNav();
+}
+
+// ── IDs for scroll targets ───────────────────────────────────────
+function slugify(t) {
+  return t.toLowerCase().replace(/[^\w\s-]/g,'').replace(/\s+/g,'-').replace(/-+/g,'-').trim();
+}
+function addIds() {
+  const seen = {};
+  previewEl.querySelectorAll('h1,h2,h3,h4').forEach(h => {
+    let base = slugify(h.textContent);
+    let id   = base;
+    if (seen[base]) { seen[base]++; id = base+'-'+seen[base]; } else { seen[base]=1; }
+    h.id = id;
+  });
+}
+
+// ── NAV BUILDER ──────────────────────────────────────────────────
+const COLORS = ['r','o','y','g','b','i','v'];
+function buildNav() {
+  navTree.innerHTML = '';
+  const headings = previewEl.querySelectorAll('h1,h2,h3');
+  let h2Count   = 0;
+  let curGroup  = null;
+
+  headings.forEach(h => {
+    const tag  = h.tagName.toLowerCase();
+    const text = h.textContent.replace(/^[›>–\-# ]+/,'').trim();
+    const id   = h.id;
+
+    if (tag === 'h1') {
+      curGroup = document.createElement('div');
+      curGroup.className = 'nav-group';
+      const lbl = document.createElement('div');
+      lbl.className = 'nav-group-lbl';
+      lbl.textContent = text;
+      curGroup.appendChild(lbl);
+      navTree.appendChild(curGroup);
+      h2Count = 0;
+    } else if (tag === 'h2') {
+      const color = COLORS[h2Count % COLORS.length];
+      h2Count++;
+      const a = mkLink(text, id, '', color);
+      (curGroup || navTree).appendChild(a);
+    } else if (tag === 'h3') {
+      const a = mkLink(text, id, 'h3');
+      (curGroup || navTree).appendChild(a);
+    }
+  });
+}
+
+function toggleSidebar() {
+  const sb  = document.getElementById('sidebar');
+  const ovl = document.getElementById('sidebar-overlay');
+  const isOpen = sb.classList.contains('open');
+  if (isOpen) { closeSidebar(); } else {
+    sb.classList.add('open');
+    ovl.classList.add('visible');
+    document.body.style.overflow = 'hidden';
+  }
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-overlay').classList.remove('visible');
+  document.body.style.overflow = '';
+}
+
+function mkLink(text, id, extraClass, color) {
+  const a = document.createElement('div');
+  a.className = 'nav-a' + (extraClass ? ' '+extraClass : '');
+  a.dataset.id = id;
+  if (color) a.dataset.c = color;
+  a.innerHTML = '<span class="pip"></span>' + text;
+  a.addEventListener('click', () => {
+    scrollEl.scrollTo({
+      top: (document.getElementById(id)?.offsetTop ?? 0) - 20,
+      behavior: 'smooth',
+    });
+    // close sidebar on mobile after navigation
+    if (window.innerWidth <= 768) closeSidebar();
+  });
+  return a;
+}
+
+// ── ACTIVE NAV ON SCROLL ─────────────────────────────────────────
+function updateNav() {
+  const links = navTree.querySelectorAll('.nav-a[data-id]');
+  if (!links.length) return;
+  const top = scrollEl.scrollTop + 90;
+  let active = links[0];
+  links.forEach(l => {
+    const el = document.getElementById(l.dataset.id);
+    if (el && el.offsetTop <= top) active = l;
+  });
+  links.forEach(l => l.classList.remove('active'));
+  active?.classList.add('active');
+}
+scrollEl.addEventListener('scroll', updateNav, { passive: true });
+
+// ── MODE ─────────────────────────────────────────────────────────
+function setMode(mode) {
+  shellEl.className = 'shell';
+  if (mode === 'split') shellEl.classList.add('split');
+  if (mode === 'edit')  shellEl.classList.add('edit-only');
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn-'+mode).classList.add('active');
+}
+function copyMd() {
+  navigator.clipboard.writeText(textarea.value).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    const orig = btn.textContent;
+    btn.textContent = 'COPIED';
+    setTimeout(() => btn.textContent = orig, 1600);
+  });
+}
+
+textarea.addEventListener('input', render);
+render();
+setMode('preview');
+setTimeout(updateNav, 80);
+</script>
+</body>
+</html>

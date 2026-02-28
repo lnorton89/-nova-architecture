@@ -1,0 +1,75 @@
+---
+title: Common Package
+order: 8
+---
+
+## @nova/common — Shared Package
+
+Every service imports from this package. It is the single source of truth for all shared contracts. Lives in the monorepo root, referenced via npm workspaces.
+
+```
+@nova/common/
+├── src/
+│   ├── topics.ts          MQTT topic constants and builders
+│   ├── types.ts           NovaCommand, NovaEvent, NovaAck, all domain types
+│   ├── redis-keys.ts      Redis key builders (type-safe)
+│   ├── logger.ts          pino factory with service context + request ID
+│   ├── schemas/
+│   │   ├── music.ts       AJV schemas for all music command payloads
+│   │   ├── lighting.ts    AJV schemas for lighting command payloads
+│   │   ├── system.ts      AJV schemas for system commands
+│   │   └── index.ts       Compiled validator cache
+│   ├── utils.ts           sleep(), retry(), chunk(), slugify()
+│   └── errors.ts          Typed error classes (ValidationError, AuthError, etc.)
+```
+
+```typescript
+// topics.ts — never type topic strings manually elsewhere
+export const TOPICS = {
+  CMD: {
+    MUSIC: {
+      PLAY:    'nova/v1/cmd/music/play',
+      STOP:    'nova/v1/cmd/music/stop',
+      VOLUME:  'nova/v1/cmd/music/volume',
+      SKIP:    'nova/v1/cmd/music/skip',
+      ZONE:    'nova/v1/cmd/music/zone',
+      RESOLVE: 'nova/v1/cmd/music/resolve',
+    },
+    LIGHTING: {
+      SCENE:   'nova/v1/cmd/lighting/scene',
+      DEVICE:  (id: string) => `nova/v1/cmd/lighting/device/${id}`,
+      EFFECT:  'nova/v1/cmd/lighting/effect',
+      PULSE:   'nova/v1/cmd/lighting/pulse',
+    },
+    ORCHESTRATOR: {
+      TRIGGER: 'nova/v1/cmd/orchestrator/trigger',
+    },
+    SYSTEM: {
+      RELOAD:  'nova/v1/cmd/system/reload',
+      MODE:    'nova/v1/cmd/system/set-mode',
+    },
+  },
+  EVT: {
+    MUSIC: {
+      STREAM:  'nova/v1/evt/music/stream',
+      PLAYING: 'nova/v1/evt/music/playing',
+      BEAT:    'nova/v1/evt/music/beat',
+      META:    'nova/v1/evt/music/meta',
+      ZONE:    (z: string) => `nova/v1/evt/music/zone/${z}`,
+    },
+    LIGHTING: {
+      ZONE:    (z: string) => `nova/v1/evt/lighting/zone/${z}`,
+      DEVICE:  (id: string) => `nova/v1/evt/lighting/device/${id}`,
+      SCENE:   'nova/v1/evt/lighting/scene',
+    },
+    ENV: {
+      SUNRISE: 'nova/v1/evt/env/sunrise',
+      SUNSET:  'nova/v1/evt/env/sunset',
+    },
+    PRESENCE: {
+      HOME:    'nova/v1/evt/presence/home',
+      ZONE:    (z: string) => `nova/v1/evt/presence/${z}`,
+    },
+  },
+} as const;
+```

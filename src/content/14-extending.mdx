@@ -1,0 +1,18 @@
+---
+title: Extending Nova
+order: 14
+---
+
+## Adding a New Domain
+
+Nova is designed so that adding a new domain (climate/HVAC, security cameras, door locks, presence detection, energy monitoring) requires changes in only the obvious places:
+
+1. Add domain constants to `@nova/common/topics.ts` and types to `types.ts`
+2. Add JSON schemas to `@nova/common/schemas/{domain}.ts`
+3. Create `@nova/provider-{domain}` package (device drivers)
+4. Create `@nova/router-{domain}` package (zone/scene logic)
+5. Add gateway routes to `/config/gateway-routes.yaml`
+6. Add Docker services to `docker-compose.yml`
+7. Write orchestrator rules in `/config/orchestrator.yaml`
+
+The control layer, gateway, state store, adapters, observability stack, and all existing domain services require zero changes. The bus-centric architecture pays for itself here.

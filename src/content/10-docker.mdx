@@ -1,0 +1,166 @@
+---
+title: Docker Compose
+order: 10
+---
+
+## Docker Compose Layout
+
+```yaml
+version: "3.9"
+
+networks:
+  nova-net:
+    driver: bridge
+
+volumes:
+  mosquitto-data:
+  redis-data:
+  snapcast-data:
+  grafana-data:
+
+services:
+
+  # Infrastructure
+  nova-broker:
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./infra/mosquitto:/mosquitto/config:ro
+      - mosquitto-data:/mosquitto/data
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-redis:
+    image: redis:7-alpine
+    command: redis-server /etc/redis.conf
+    volumes:
+      - ./infra/redis/redis.conf:/etc/redis.conf:ro
+      - redis-data:/data
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-state:
+    build: ./packages/state
+    environment:
+      MQTT_URL: mqtt://nova-gateway:mqtt@nova-broker:1883
+      REDIS_URL: redis://nova-redis:6379
+    depends_on: [nova-broker, nova-redis]
+    networks: [nova-net]
+    restart: unless-stopped
+
+  # Control layer
+  nova-ctrl-gateway:
+    build: ./packages/ctrl-gateway
+    environment:
+      MQTT_URL: mqtt://nova-gateway:mqtt@nova-broker:1883
+      REDIS_URL: redis://nova-redis:6379
+    depends_on: [nova-broker, nova-redis]
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-adapter-http:
+    build: ./packages/adapter-http
+    ports: ["7000:7000"]
+    environment:
+      GATEWAY_URL: http://nova-ctrl-gateway:7100
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on: [nova-ctrl-gateway]
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-adapter-bt:
+    build: ./packages/adapter-bluetooth
+    network_mode: host
+    privileged: true
+    cap_add: [NET_ADMIN, SYS_ADMIN]
+    devices: [/dev/bus/usb]
+    volumes: [/var/run/dbus:/var/run/dbus]
+    environment:
+      GATEWAY_URL: http://localhost:7100
+    restart: unless-stopped
+
+  # Music
+  nova-music-provider:
+    build: ./packages/music-provider
+    volumes:
+      - /mnt/music:/music:ro
+      - ./config:/etc/nova:ro
+    environment:
+      MQTT_URL: mqtt://nova-music-provider:mqtt@nova-broker:1883
+      SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID}
+      SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET}
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-music-router:
+    build: ./packages/music-router
+    volumes: [./config:/etc/nova:ro]
+    environment:
+      MQTT_URL: mqtt://nova-music-router:mqtt@nova-broker:1883
+      REDIS_URL: redis://nova-redis:6379
+      SNAPCAST_HOST: nova-snapcast
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-snapcast:
+    image: saiyato/snapserver:latest
+    ports: ["1704:1704", "1705:1705"]
+    volumes: [snapcast-data:/var/lib/snapserver]
+    networks: [nova-net]
+    restart: unless-stopped
+
+  # Lighting
+  nova-lighting-provider:
+    build: ./packages/lighting-provider
+    volumes: [./config:/etc/nova:ro]
+    environment:
+      MQTT_URL: mqtt://nova-light-prov:mqtt@nova-broker:1883
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-lighting-router:
+    build: ./packages/lighting-router
+    volumes: [./config:/etc/nova:ro]
+    environment:
+      MQTT_URL: mqtt://nova-light-router:mqtt@nova-broker:1883
+      REDIS_URL: redis://nova-redis:6379
+    networks: [nova-net]
+    restart: unless-stopped
+
+  # Automation
+  nova-orchestrator:
+    build: ./packages/orchestrator
+    volumes: [./config:/etc/nova:ro]
+    environment:
+      MQTT_URL: mqtt://nova-orchestrator:mqtt@nova-broker:1883
+      REDIS_URL: redis://nova-redis:6379
+      LAT: ${HOME_LAT}
+      LON: ${HOME_LON}
+    networks: [nova-net]
+    restart: unless-stopped
+
+  # Observability
+  nova-prometheus:
+    image: prom/prometheus:latest
+    volumes: [./infra/prometheus:/etc/prometheus:ro]
+    networks: [nova-net]
+    restart: unless-stopped
+
+  nova-grafana:
+    image: grafana/grafana:latest
+    ports: ["3000:3000"]
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./infra/grafana:/etc/grafana/provisioning:ro
+    networks: [nova-net]
+    restart: unless-stopped
+
+  # Third-party
+  nova-zigbee2mqtt:
+    image: koenkk/zigbee2mqtt:latest
+    volumes: [./infra/zigbee2mqtt:/app/data]
+    devices: [/dev/ttyACM0:/dev/ttyACM0]
+    environment:
+      ZIGBEE2MQTT_CONFIG_MQTT_SERVER: mqtt://nova-broker:1883
+    networks: [nova-net]
+    restart: unless-stopped
+```

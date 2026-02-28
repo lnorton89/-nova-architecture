@@ -1,0 +1,56 @@
+---
+title: Monorepo Structure
+order: 9
+---
+
+## Monorepo Structure
+
+```
+nova/
+├── packages/
+│   ├── common/              @nova/common
+│   ├── ctrl-gateway/        @nova/ctrl/gateway
+│   ├── adapter-http/        @nova/adapter-http
+│   ├── adapter-bluetooth/   @nova/adapter-bluetooth
+│   ├── adapter-homekit/     @nova/adapter-homekit
+│   ├── adapter-cli/         @nova/adapter-cli
+│   ├── music-provider/      @nova/music-provider
+│   ├── music-router/        @nova/music-router
+│   ├── lighting-provider/   @nova/lighting-provider
+│   ├── lighting-router/     @nova/lighting-router
+│   ├── orchestrator/        @nova/orchestrator
+│   └── state/               @nova/state
+├── infra/
+│   ├── mosquitto/           mosquitto.conf, passwd, acl
+│   ├── redis/               redis.conf
+│   ├── prometheus/          prometheus.yml, alert rules
+│   ├── loki/                loki-config.yaml
+│   └── grafana/             provisioned dashboards
+├── config/                  Volume-mounted into containers
+│   ├── music-zones.yaml
+│   ├── lights.yaml
+│   ├── orchestrator.yaml    All automation rules
+│   ├── gateway-routes.yaml
+│   ├── capabilities.yaml    Surface auth caps
+│   ├── effects/             Custom lighting effect scripts
+│   └── scenes/              Scene definition files
+├── docker-compose.yml
+├── docker-compose.override.yml
+├── .env.example
+├── package.json             Workspace root
+├── turbo.json               Turborepo build pipeline
+└── tsconfig.base.json       Shared TypeScript config
+```
+
+Use **Turborepo** for build orchestration. It understands the inter-package dependency graph and only rebuilds what changed. The pipeline:
+
+```json
+{
+  "pipeline": {
+    "build":  { "dependsOn": ["^build"], "outputs": ["dist/**"] },
+    "test":   { "dependsOn": ["build"] },
+    "lint":   {},
+    "docker": { "dependsOn": ["build"] }
+  }
+}
+```

@@ -1,0 +1,376 @@
+/* ═══════════════════════════════════════════════════════════════
+   HIERARCHY DIAGRAM COMPONENT
+   Visual architecture diagram with layered cards and connectors
+   ═══════════════════════════════════════════════════════════════ */
+
+.nova-diagram {
+  margin: 1.5rem 0;
+  font-family: var(--font-mono);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CONNECTORS
+   Vertical lines connecting layers
+   ═══════════════════════════════════════════════════════════════ */
+
+.dia-connector {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 28px;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.dia-connector::before {
+  content: '';
+  display: block;
+  width: 2px;
+  height: 100%;
+  background: linear-gradient(to bottom, var(--border-light), var(--border-light));
+  transition: background var(--transition-slower);
+}
+
+.dia-connector.mqtt::before {
+  background: linear-gradient(to bottom, var(--color-blue), var(--color-indigo));
+  box-shadow: 0 0 6px rgba(63, 169, 245, 0.4);
+}
+
+.dia-connector-label {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-base);
+  padding: 0 0.6rem;
+  font-size: 0.55rem;
+  letter-spacing: 0.14em;
+  color: var(--color-blue);
+  white-space: nowrap;
+}
+
+/* Row connector */
+.dia-row-connector {
+  display: flex;
+  justify-content: center;
+  height: 24px;
+}
+
+.dia-row-connector::before {
+  content: '';
+  display: block;
+  width: 2px;
+  height: 100%;
+  background: var(--border-light);
+  transition: background var(--transition-slower);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ROWS
+   Horizontal rows of cards
+   ═══════════════════════════════════════════════════════════════ */
+
+.dia-row {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   LAYER WRAPPER
+   Container for each architectural layer
+   ═══════════════════════════════════════════════════════════════ */
+
+.dia-layer {
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  transition: border-color var(--transition-base);
+}
+
+.dia-layer-title {
+  font-size: 0.58rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  padding: 0.5rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.dia-layer-title .ltpip {
+  width: 8px;
+  height: 2px;
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+}
+
+.dia-layer-body {
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Layer-specific theming */
+.dia-layer.control .dia-layer-title {
+  background: rgba(192, 122, 255, 0.06);
+  color: var(--color-violet);
+}
+
+.dia-layer.control .ltpip {
+  background: var(--color-violet);
+}
+
+.dia-layer.control {
+  border-color: rgba(192, 122, 255, 0.2);
+}
+
+.dia-layer.orchestration .dia-layer-title {
+  background: rgba(123, 125, 255, 0.06);
+  color: var(--color-indigo);
+}
+
+.dia-layer.orchestration .ltpip {
+  background: var(--color-indigo);
+}
+
+.dia-layer.orchestration {
+  border-color: rgba(123, 125, 255, 0.2);
+}
+
+.dia-layer.infra .dia-layer-title {
+  background: rgba(46, 204, 113, 0.06);
+  color: var(--color-green);
+}
+
+.dia-layer.infra .ltpip {
+  background: var(--color-green);
+}
+
+.dia-layer.infra {
+  border-color: rgba(46, 204, 113, 0.2);
+}
+
+.dia-layer.domain .dia-layer-title {
+  background: rgba(255, 140, 66, 0.05);
+  color: var(--color-orange);
+}
+
+.dia-layer.domain .ltpip {
+  background: var(--color-orange);
+}
+
+.dia-layer.domain {
+  border-color: rgba(255, 140, 66, 0.15);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CARD COMPONENT
+   Individual service/component box
+   ═══════════════════════════════════════════════════════════════ */
+
+.dia-card {
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.85rem;
+  flex: 1;
+  min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  transition: all var(--transition-base);
+  position: relative;
+  overflow: hidden;
+}
+
+.dia-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--gradient-rainbow);
+  opacity: 0;
+  transition: opacity var(--transition-base);
+}
+
+.dia-card:hover {
+  background: var(--bg-surface-3);
+  border-color: var(--border-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.dia-card:hover::before {
+  opacity: 1;
+}
+
+.dia-card-name {
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: var(--text-bright);
+  font-family: var(--font-display);
+  transition: color var(--transition-base);
+}
+
+.dia-card:hover .dia-card-name {
+  color: var(--text-bright);
+}
+
+.dia-card-pkg {
+  font-size: 0.62rem;
+  color: var(--color-blue);
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+  word-break: break-all;
+}
+
+.dia-card-desc {
+  font-size: 0.62rem;
+  color: var(--text-dim);
+  font-family: var(--font-sans);
+  font-weight: 300;
+  margin-top: 0.1rem;
+  line-height: 1.4;
+  transition: color var(--transition-base);
+}
+
+.dia-card:hover .dia-card-desc {
+  color: var(--text-mid);
+}
+
+/* Domain-specific card accents */
+.dia-card.music {
+  border-left: 2px solid var(--color-orange);
+}
+
+.dia-card.lighting {
+  border-left: 2px solid var(--color-yellow);
+}
+
+.dia-card.control {
+  border-left: 2px solid var(--color-violet);
+}
+
+.dia-card.infra {
+  border-left: 2px solid var(--color-green);
+}
+
+.dia-card.gateway {
+  border-left: 2px solid var(--color-blue);
+}
+
+.dia-card.orch {
+  border-left: 2px solid var(--color-indigo);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CHIP COMPONENT
+   Small surface indicator
+   ═══════════════════════════════════════════════════════════════ */
+
+.dia-chip {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  padding: 0.35rem 0.7rem;
+  font-size: 0.65rem;
+  color: var(--text-mid);
+  font-family: var(--font-mono);
+  letter-spacing: 0.06em;
+  text-align: center;
+  flex: 1;
+  min-width: 80px;
+  transition: all var(--transition-base);
+  cursor: default;
+}
+
+.dia-chip:hover {
+  background: var(--bg-surface-2);
+  border-color: var(--border-hover);
+  color: var(--text-bright);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   DOMAIN COLUMN
+   Vertical grouping within domain layer
+   ═══════════════════════════════════════════════════════════════ */
+
+.dia-domain {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.dia-domain-title {
+  font-size: 0.58rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid var(--border-base);
+  transition: color var(--transition-base);
+}
+
+.dia-domain:hover .dia-domain-title {
+  color: var(--text-mid);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   INFRASTRUCTURE GRID
+   Grid layout for infra layer cards
+   ═══════════════════════════════════════════════════════════════ */
+
+.dia-infra-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.5rem;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   RESPONSIVE ADJUSTMENTS
+   ═══════════════════════════════════════════════════════════════ */
+
+@media (max-width: 600px) {
+  .dia-domain {
+    min-width: 140px;
+  }
+  
+  .dia-card {
+    min-width: 100px;
+  }
+  
+  .dia-infra-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   HOVER EFFECTS ENHANCEMENT
+   ═══════════════════════════════════════════════════════════════ */
+
+.dia-layer:hover {
+  border-color: var(--border-hover);
+}
+
+.dia-connector:hover::before {
+  background: var(--gradient-rainbow);
+  box-shadow: 0 0 8px rgba(100, 150, 255, 0.3);
+}
+
+.dia-row-connector:hover::before {
+  background: var(--gradient-rainbow);
+}

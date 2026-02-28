@@ -1,0 +1,238 @@
+/* ═══════════════════════════════════════════════════════════════
+   NOVA THEME SYSTEM
+   A modern, component-library-ready theme with CSS variables
+   ═══════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ══ BASE COLORS ═══════════════════════════════════════════════ */
+  /* Backgrounds */
+  --bg-base:        #07070d;
+  --bg-surface:     #0e0e18;
+  --bg-surface-2:   #12121e;
+  --bg-surface-3:   #16162a;
+  --bg-elevated:    #1a1a2e;
+
+  /* Borders */
+  --border-base:    #1a1a2e;
+  --border-light:   #222238;
+  --border-hover:   #3a3a5e;
+
+  /* Text */
+  --text-base:      #b8bcce;
+  --text-dim:       #42455a;
+  --text-mid:       #6b6f88;
+  --text-bright:    #e8eaf3;
+  --text-inverse:   #07070d;
+
+  /* ══ SEMANTIC COLORS (Rainbow Spectrum) ════════════════════════ */
+  --color-red:     #ff4f5e;
+  --color-orange:  #ff8c42;
+  --color-yellow:  #f5c518;
+  --color-green:   #2ecc71;
+  --color-blue:    #3fa9f5;
+  --color-indigo:  #7b7dff;
+  --color-violet:  #c07aff;
+
+  /* ══ DOMAIN-SPECIFIC COLORS ═══════════════════════════════════ */
+  --domain-music:    var(--color-orange);
+  --domain-lighting: var(--color-yellow);
+  --domain-control:  var(--color-violet);
+  --domain-infra:    var(--color-green);
+  --domain-gateway:  var(--color-blue);
+  --domain-orch:     var(--color-indigo);
+
+  /* ══ GRADIENTS ═════════════════════════════════════════════════ */
+  --gradient-rainbow: linear-gradient(
+    90deg,
+    var(--color-red),
+    var(--color-orange),
+    var(--color-yellow),
+    var(--color-green),
+    var(--color-blue),
+    var(--color-indigo),
+    var(--color-violet)
+  );
+
+  --gradient-rainbow-subtle: linear-gradient(
+    90deg,
+    rgba(255, 79, 94, 0.5),
+    rgba(255, 140, 66, 0.5),
+    rgba(245, 197, 24, 0.5),
+    rgba(46, 204, 113, 0.5),
+    rgba(63, 169, 245, 0.5),
+    rgba(123, 125, 255, 0.5),
+    rgba(192, 122, 255, 0.5)
+  );
+
+  /* ══ TYPOGRAPHY ═══════════════════════════════════════════════ */
+  --font-display: 'Google Sans', system-ui, -apple-system, sans-serif;
+  --font-sans:    'Google Sans Text', system-ui, -apple-system, sans-serif;
+  --font-mono:    'Google Sans Mono', 'Fira Code', 'JetBrains Mono', monospace;
+
+  /* ══ LAYOUT ═══════════════════════════════════════════════════ */
+  --header-height: 54px;
+  --sidebar-width: 258px;
+
+  /* ══ SPACING SCALE ════════════════════════════════════════════ */
+  --space-1:  0.25rem;  /* 4px */
+  --space-2:  0.5rem;   /* 8px */
+  --space-3:  0.75rem;  /* 12px */
+  --space-4:  1rem;     /* 16px */
+  --space-5:  1.25rem;  /* 20px */
+  --space-6:  1.5rem;   /* 24px */
+  --space-8:  2rem;     /* 32px */
+  --space-10: 2.5rem;   /* 40px */
+  --space-12: 3rem;     /* 48px */
+  --space-16: 4rem;     /* 64px */
+
+  /* ══ BORDER RADIUS ════════════════════════════════════════════ */
+  --radius-sm:   2px;
+  --radius-md:   4px;
+  --radius-lg:   6px;
+  --radius-xl:   8px;
+  --radius-full: 9999px;
+
+  /* ══ SHADOWS ══════════════════════════════════════════════════ */
+  --shadow-sm:   0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md:   0 4px 8px rgba(0, 0, 0, 0.4);
+  --shadow-lg:   0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 0 12px rgba(100, 150, 255, 0.22);
+
+  /* ══ TRANSITIONS ══════════════════════════════════════════════ */
+  --transition-fast:   0.13s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-base:   0.16s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow:   0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slower: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ══ Z-INDEX SCALE ════════════════════════════════════════════ */
+  --z-base:      0;
+  --z-dropdown:  100;
+  --z-sidebar:   150;
+  --z-header:    200;
+  --z-overlay:   300;
+  --z-modal:     400;
+  --z-tooltip:   500;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   GLOBAL RESET & BASE STYLES
+   ═══════════════════════════════════════════════════════════════ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 14px;
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--bg-base);
+  color: var(--text-base);
+  font-family: var(--font-mono);
+  min-height: 100vh;
+  overflow-x: hidden;
+  line-height: 1.6;
+}
+
+/* Scanline effect overlay */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-overlay);
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0, 0, 0, 0.05) 2px,
+    rgba(0, 0, 0, 0.05) 4px
+  );
+  opacity: 0.5;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SCROLLBAR STYLING
+   ═══════════════════════════════════════════════════════════════ */
+
+::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--gradient-rainbow);
+  border-radius: var(--radius-full);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SELECTION STYLING
+   ═══════════════════════════════════════════════════════════════ */
+
+::selection {
+  background-color: rgba(63, 169, 245, 0.18);
+  color: var(--text-bright);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   FOCUS STYLES
+   ═══════════════════════════════════════════════════════════════ */
+
+:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   UTILITY CLASSES
+   ═══════════════════════════════════════════════════════════════ */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.text-gradient {
+  background: var(--gradient-rainbow);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.border-gradient {
+  position: relative;
+}
+
+.border-gradient::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--gradient-rainbow);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}

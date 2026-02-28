@@ -1,0 +1,214 @@
+---
+title: Control Layer
+order: 7
+---
+
+## Control Layer
+
+### @nova/ctrl/gateway
+
+The control gateway is the **single choke point** between all external control surfaces and the MQTT bus. Nothing publishes to `nova/v1/cmd/#` without going through the gateway — this is enforced at both the application layer and the MQTT ACL level.
+
+**Validation.** Every inbound NovaCommand is validated against a JSON Schema compiled by `ajv` in strict mode. Schema definitions live in `@nova/common/schemas`. Invalid commands are rejected with a structured error — they never touch the bus. This catches typos, missing required fields, and out-of-range values at the perimeter.
+
+**Authorization.** A capability map in Redis defines what each surface is allowed to do:
+
+```json
+{
+  "surface": "bluetooth",
+  "allow": ["music.*", "lighting.scene", "lighting.volume"],
+  "deny":  ["system.*", "orchestrator.*", "lighting.effect.strobe"]
+}
+```
+
+Pattern matching via `micromatch`. The `deny` list always takes precedence. Capabilities are evaluated per-session so a guest HTTP session can have restricted permissions compared to an admin session on the same adapter.
+
+**Normalization.** Adapters may represent the same intent with slightly different field names or payload shapes. The gateway normalizes everything to the canonical `NovaCommand` envelope before publishing. Normalization rules live in the route config, not hardcoded.
+
+**State fanout.** The gateway subscribes to all `nova/v1/evt/#` topics and maintains a full current-state snapshot in memory (populated from Redis on startup). When a WebSocket client connects, the gateway pushes an immediate `state_snapshot` message. Subsequently, delta updates are pushed as events arrive. Clients never need to poll. The in-memory snapshot means state reads are sub-millisecond even under high event load.
+
+**Rate limiting.** Per-surface configurable token bucket (burst capacity + refill rate). A buggy BLE client or accidentally-looping script cannot flood the bus.
+
+**Command routing table** (`/etc/nova/gateway-routes.yaml`):
+
+```yaml
+routes:
+  - domain: music
+    action: play
+    topic: nova/v1/cmd/music/play
+  - domain: music
+    action: stop
+    topic: nova/v1/cmd/music/stop
+  - domain: music
+    action: volume
+    topic: nova/v1/cmd/music/volume
+  - domain: lighting
+    action: setScene
+    topic: nova/v1/cmd/lighting/scene
+  - domain: lighting
+    action: setDevice
+    topic: nova/v1/cmd/lighting/device
+  - domain: orchestrator
+    action: trigger
+    topic: nova/v1/cmd/orchestrator/trigger
+    require_capability: orchestrator.trigger
+  - domain: system
+    action: reload
+    topic: nova/v1/cmd/system/reload
+    require_capability: system.admin
+```
+
+### Internal Command Envelope (@nova/common)
+
+```typescript
+interface NovaCommand {
+  surface:    string;                 // "http" | "bluetooth" | "homekit" | "cli"
+  sessionId?: string;                 // for auditing and rate limit buckets
+  domain:     string;                 // "music" | "lighting" | "system"
+  action:     string;                 // "play" | "setScene" | "setVolume"
+  payload:    Record<string, unknown>;
+  timestamp:  number;                 // unix ms
+  requestId:  string;                 // UUIDv4, for ack correlation
+}
+
+interface NovaEvent {
+  domain:    string;
+  event:     string;
+  payload:   Record<string, unknown>;
+  timestamp: number;
+  serviceId: string;                  // "nova.music-provider" etc.
+  version:   number;                  // monotonic counter per service
+}
+
+interface NovaAck {
+  requestId: string;
+  status:    'accepted' | 'rejected' | 'error';
+  reason?:   string;
+  timestamp: number;
+}
+```
+
+### @nova/adapter-http
+
+Exposes Nova to the web app and external REST API consumers. Fastify handles both REST and WebSocket on the same port.
+
+**REST endpoints:**
+
+```
+GET    /api/v1/state                        Full state snapshot from Redis
+GET    /api/v1/state/:domain                Domain state (music, lighting, etc.)
+POST   /api/v1/cmd/:domain/:action          Send a command
+GET    /api/v1/music/zones                  List zones + current playback state
+POST   /api/v1/music/play                   Start playback
+POST   /api/v1/music/stop                   Stop playback
+PATCH  /api/v1/music/volume                 Adjust volume
+GET    /api/v1/music/queue                  Get current queue
+POST   /api/v1/music/queue/next             Skip to next track
+GET    /api/v1/lighting/scenes              List all scenes
+POST   /api/v1/lighting/scene              Activate a scene
+GET    /api/v1/lighting/zones               List lighting zones and state
+PATCH  /api/v1/lighting/device/:id          Direct device control
+GET    /api/v1/automations                  List all rules
+PATCH  /api/v1/automations/:id              Enable/disable a rule
+POST   /api/v1/automations/:id/trigger      Manually trigger a rule
+GET    /api/v1/health                       Service health (liveness/readiness)
+GET    /api/v1/metrics                      Prometheus metrics endpoint
+POST   /webhook/:ruleName                   Trigger an orchestrator webhook rule
+```
+
+**WebSocket protocol (binary JSON frames):**
+
+```json
+// Client subscribes to domains
+{ "type": "subscribe", "domains": ["music", "lighting", "presence"] }
+
+// Server: immediate full snapshot
+{ "type": "state_snapshot", "state": { "music": {...}, "lighting": {...} } }
+
+// Server: incremental deltas
+{ "type": "state_delta", "domain": "music", "key": "zone.kitchen",
+  "payload": { "playing": true, "volume": 55, "track": {...} } }
+
+// Client sends command
+{ "type": "command", "domain": "lighting", "action": "setScene",
+  "payload": { "scene": "evening", "zone": "all" }, "requestId": "abc-123" }
+
+// Server acknowledges
+{ "type": "ack", "requestId": "abc-123", "status": "accepted" }
+```
+
+Authentication: Bearer token in the `Authorization` header for REST, passed in the initial WebSocket handshake query parameter or first message for WS.
+
+### @nova/adapter-bluetooth
+
+Exposes Nova control over BLE. Primary use case: phone-as-remote when WiFi is unreliable, custom BLE wall buttons, or low-power BLE remotes.
+
+**GATT service layout:**
+
+| Characteristic | UUID | Properties | Description |
+|---|---|---|---|
+| Command | `0xN001` | Write WithoutResponse, Write | NovaCommand JSON, chunked |
+| Event stream | `0xN002` | Notify | NovaEvent JSON, chunked |
+| State snapshot | `0xN003` | Read | Current state JSON (compressed) |
+| Auth | `0xN004` | Write | Bearer token for session auth |
+| Chunk control | `0xN005` | Write, Notify | Chunked transfer protocol for >MTU payloads |
+
+BLE MTU is typically 517 bytes on modern devices. The adapter implements a simple chunked transfer protocol for larger JSON payloads: a sequence number + total count header prepended to each 500-byte chunk. The receiver reassembles before parsing.
+
+**Docker configuration:**
+
+```yaml
+nova-adapter-bt:
+  build: ./packages/adapter-bluetooth
+  network_mode: host            # required for BLE
+  privileged: true
+  cap_add: [NET_ADMIN, SYS_ADMIN]
+  devices: [/dev/bus/usb]
+  volumes: [/var/run/dbus:/var/run/dbus]
+  environment:
+    GATEWAY_URL: http://localhost:7100
+```
+
+If Docker BLE is unreliable on your hardware (common on Raspberry Pi 3B with the onboard Bluetooth stack), run the adapter directly as a systemd service that connects to the gateway over loopback. The `@nova/adapter-bluetooth` package works identically in both modes.
+
+### @nova/adapter-homekit
+
+Bridges Nova to Apple HomeKit using `hap-node`. Zero Apple developer account required. This gives Siri voice control, iOS Home app widgets, and Shortcuts integration for free.
+
+**Accessory mappings:**
+
+| Nova concept | HomeKit type | Characteristics mapped |
+|---|---|---|
+| Dimmable light zone | Lightbulb | On/Off, Brightness |
+| Color temp light | Lightbulb + Color Temp | On/Off, Brightness, Color Temp |
+| Full RGB light | Extended Color Light | On/Off, Brightness, Hue, Saturation |
+| Music zone | Smart Speaker | Play/Pause, Volume, Track info |
+| Presence sensor | Occupancy Sensor | Occupancy Detected |
+| Automation trigger | Stateless Switch | Single/double/long press |
+
+The adapter subscribes to `nova/v1/evt/#` and pushes characteristic value updates into the HAP layer as state changes. HomeKit characteristic writes (from Siri or Home app) are translated into NovaCommands and forwarded to the gateway.
+
+### @nova/adapter-cli
+
+A developer-focused CLI for direct system interaction via SSH. Built with `commander`.
+
+```bash
+# Global install or npx
+npm i -g @nova/adapter-cli
+
+nova music play --source spotify --uri playlist:morning --zone kitchen
+nova music volume --zone all --level 40
+nova music skip --zone living_room
+nova lighting scene evening --zone living_room --transition 3000
+nova lighting device kitchen_ceiling --brightness 75 --kelvin 2700
+nova lighting effect sunrise --zone bedroom --duration 30
+nova events watch --domain music               # stream live MQTT events to stdout
+nova events watch --topic "nova/v1/evt/#"      # raw topic subscription
+nova state get --domain lighting               # dump current lighting state
+nova state get --key nova:state:music:zone:kitchen
+nova rules list                                # show all rules + enabled status
+nova rules trigger good-morning                # manually fire an automation
+nova rules enable movie-mode
+nova rules disable bedtime
+nova debug mqtt --publish nova/v1/cmd/music/stop '{"zone":"all"}'
+```

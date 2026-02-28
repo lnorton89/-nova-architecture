@@ -1,0 +1,66 @@
+---
+import Header from '../components/Header.astro';
+import Sidebar from '../components/Sidebar.astro';
+import globalCSS from '../styles/global.css?raw';
+
+export interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description || 'NOVA System Architecture Documentation'} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Google+Sans+Mono:wght@300;400;500&family=Google+Sans+Text:ital,wght@0,300;0,400;0,500;1,300;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <title>{title} | NOVA Architecture</title>
+    <style set:html={globalCSS}></style>
+  </head>
+  <body>
+    <Header />
+    <Sidebar />
+    <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+    <main class="shell" id="shell">
+      <div class="preview-pane" id="preview-pane">
+        <div class="preview-scroll" id="preview-scroll">
+          <div class="preview-content" id="preview-content">
+            <slot />
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      function toggleSidebar() {
+        const sb = document.getElementById('sidebar');
+        const ovl = document.getElementById('sidebar-overlay');
+        const isOpen = sb.classList.contains('open');
+        if (isOpen) { closeSidebar(); } else {
+          sb.classList.add('open');
+          ovl.classList.add('visible');
+          document.body.style.overflow = 'hidden';
+        }
+      }
+      function closeSidebar() {
+        const sb = document.getElementById('sidebar');
+        const ovl = document.getElementById('sidebar-overlay');
+        sb.classList.remove('open');
+        ovl.classList.remove('visible');
+        document.body.style.overflow = '';
+      }
+      window.toggleSidebar = toggleSidebar;
+      window.closeSidebar = closeSidebar;
+    </script>
+  </body>
+</html>

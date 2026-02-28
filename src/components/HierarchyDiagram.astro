@@ -1,0 +1,177 @@
+---
+import { Globe, Bluetooth, Apple, Terminal, Music, Lightbulb, Cpu, Database, Activity, FileText } from '@lucide/astro';
+---
+
+<div class="nova-diagram">
+
+  <!-- CONTROL LAYER -->
+  <div class="dia-layer control">
+    <div class="dia-layer-title"><span class="ltpip"></span>Control Layer</div>
+    <div class="dia-layer-body">
+
+      <!-- Surface chips -->
+      <div class="dia-row">
+        <div class="dia-chip"><Globe size="12" style="display:inline;margin-right:4px;" /> Web App</div>
+        <div class="dia-chip"><Activity size="12" style="display:inline;margin-right:4px;" /> REST API</div>
+        <div class="dia-chip"><Bluetooth size="12" style="display:inline;margin-right:4px;" /> Bluetooth</div>
+        <div class="dia-chip"><Apple size="12" style="display:inline;margin-right:4px;" /> HomeKit</div>
+        <div class="dia-chip"><Terminal size="12" style="display:inline;margin-right:4px;" /> CLI</div>
+      </div>
+
+      <div class="dia-row-connector"></div>
+
+      <!-- Adapter cards -->
+      <div class="dia-row">
+        <div class="dia-card control">
+          <div class="dia-card-name">HTTP Adapter</div>
+          <div class="dia-card-pkg">@nova/adapter-http</div>
+          <div class="dia-card-desc">Fastify REST + WebSocket. State streaming to web clients.</div>
+        </div>
+        <div class="dia-card control">
+          <div class="dia-card-name">BLE Adapter</div>
+          <div class="dia-card-pkg">@nova/adapter-bluetooth</div>
+          <div class="dia-card-desc">GATT service. Phone-as-remote. Chunked JSON over BLE.</div>
+        </div>
+        <div class="dia-card control">
+          <div class="dia-card-name">HomeKit Adapter</div>
+          <div class="dia-card-pkg">@nova/adapter-homekit</div>
+          <div class="dia-card-desc">HAP protocol bridge. Siri + iOS Home app. hap-node.</div>
+        </div>
+        <div class="dia-card control">
+          <div class="dia-card-name">CLI Adapter</div>
+          <div class="dia-card-pkg">@nova/adapter-cli</div>
+          <div class="dia-card-desc">SSH-friendly terminal control. Event streaming to stdout.</div>
+        </div>
+      </div>
+
+      <div class="dia-row-connector"></div>
+
+      <!-- Gateway -->
+      <div class="dia-row">
+        <div class="dia-card gateway" style="max-width:480px;width:100%">
+          <div class="dia-card-name">Control Gateway</div>
+          <div class="dia-card-pkg">@nova/ctrl/gateway</div>
+          <div class="dia-card-desc">Single choke point. Validates · Authorizes · Normalizes · Rate-limits. Only surface allowed to publish to nova/v1/cmd/#.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MQTT connector -->
+  <div class="dia-connector mqtt">
+    <span class="dia-connector-label">nova/v1/cmd/… (MQTT)</span>
+  </div>
+
+  <!-- ORCHESTRATION LAYER -->
+  <div class="dia-layer orchestration">
+    <div class="dia-layer-title"><span class="ltpip"></span>Orchestration</div>
+    <div class="dia-layer-body">
+      <div class="dia-row">
+        <div class="dia-card orch" style="max-width:480px;width:100%">
+          <div class="dia-card-name">Orchestrator</div>
+          <div class="dia-card-pkg">@nova/orchestrator</div>
+          <div class="dia-card-desc">Rules engine. Cron · MQTT · webhook · sunrise/sunset triggers. Multi-step action sequences with delay, branch, repeat. The only service that crosses domain boundaries by design.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MQTT connector -->
+  <div class="dia-connector mqtt">
+    <span class="dia-connector-label">nova/v1/cmd/… · nova/v1/evt/… (MQTT)</span>
+  </div>
+
+  <!-- DOMAIN LAYER -->
+  <div class="dia-layer domain" style="border-color:rgba(255,140,66,.15)">
+    <div class="dia-layer-title" style="background:rgba(255,140,66,.05);color:var(--color-orange)">
+      <span class="ltpip" style="background:var(--color-orange)"></span>Domain Services
+    </div>
+    <div class="dia-layer-body">
+      <div class="dia-row" style="align-items:stretch">
+
+        <!-- Music domain -->
+        <div class="dia-domain">
+          <div class="dia-domain-title" style="color:var(--color-orange)">
+            <Music size="12" style="display:inline;margin-right:4px;vertical-align:middle;" /> Music Domain
+          </div>
+          <div class="dia-card music">
+            <div class="dia-card-name">Music Router</div>
+            <div class="dia-card-pkg">@nova/music-router</div>
+            <div class="dia-card-desc">Zones · volume · crossfade · EQ · grouping. Talks to Sonos, Snapcast, Chromecast, AirPlay.</div>
+          </div>
+          <div class="dia-connector" style="height:20px"></div>
+          <div class="dia-card music">
+            <div class="dia-card-name">Music Provider</div>
+            <div class="dia-card-pkg">@nova/music-provider</div>
+            <div class="dia-card-desc">Source mux. Spotify · YouTube · SoundCloud · local files · radio. Outputs stream URL + metadata.</div>
+          </div>
+        </div>
+
+        <!-- Lighting domain -->
+        <div class="dia-domain">
+          <div class="dia-domain-title" style="color:var(--color-yellow)">
+            <Lightbulb size="12" style="display:inline;margin-right:4px;vertical-align:middle;" /> Lighting Domain
+          </div>
+          <div class="dia-card lighting">
+            <div class="dia-card-name">Lighting Router</div>
+            <div class="dia-card-pkg">@nova/lighting-router</div>
+            <div class="dia-card-desc">Scenes · zones · effects. Sunrise · circadian · music-reactive · presence-dim.</div>
+          </div>
+          <div class="dia-connector" style="height:20px"></div>
+          <div class="dia-card lighting">
+            <div class="dia-card-name">Lighting Provider</div>
+            <div class="dia-card-pkg">@nova/lighting-provider</div>
+            <div class="dia-card-desc">Device driver layer. Hue · WLED · Zigbee2MQTT · ESPHome · Tuya · Govee.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- connector -->
+  <div class="dia-connector">
+    <span class="dia-connector-label" style="color:var(--color-green)">nova/v1/evt/… (MQTT)</span>
+  </div>
+
+  <!-- INFRASTRUCTURE LAYER -->
+  <div class="dia-layer infra">
+    <div class="dia-layer-title"><span class="ltpip"></span>Infrastructure</div>
+    <div class="dia-layer-body">
+      <div class="dia-infra-grid">
+        <div class="dia-card infra">
+          <div class="dia-card-name">Broker</div>
+          <div class="dia-card-pkg">nova-broker</div>
+          <div class="dia-card-desc">Mosquitto MQTT. ACL-enforced. Persistence. The nervous system.</div>
+        </div>
+        <div class="dia-card infra">
+          <div class="dia-card-name">State Store</div>
+          <div class="dia-card-pkg">nova-redis</div>
+          <div class="dia-card-desc">Redis 7 AOF. MQTT→Redis sidecar. Single source of truth.</div>
+        </div>
+        <div class="dia-card infra">
+          <div class="dia-card-name">Snapcast</div>
+          <div class="dia-card-pkg">nova-snapcast</div>
+          <div class="dia-card-desc">Multi-room audio sync server. Near-perfect timing across zones.</div>
+        </div>
+        <div class="dia-card infra">
+          <div class="dia-card-name">Zigbee Bridge</div>
+          <div class="dia-card-pkg">nova-zigbee2mqtt</div>
+          <div class="dia-card-desc">Zigbee coordinator → MQTT. IKEA, Aqara, Sonoff and more. Optional.</div>
+        </div>
+        <div class="dia-card infra">
+          <div class="dia-card-name">Metrics</div>
+          <div class="dia-card-pkg">nova-prometheus</div>
+          <div class="dia-card-desc">Prometheus scraper + Grafana dashboards. Command latency, zone state, error rates.</div>
+        </div>
+        <div class="dia-card infra">
+          <div class="dia-card-name">Logs</div>
+          <div class="dia-card-pkg">nova-loki</div>
+          <div class="dia-card-desc">Loki + Promtail + Grafana. Structured JSON from all services.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>

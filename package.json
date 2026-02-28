@@ -1,0 +1,27 @@
+{
+  "name": "nova-architecture",
+  "type": "module",
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "astro dev --port 23542",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "test": "playwright test",
+    "test:compare": "tsx scripts/compare.ts",
+    "test:visual": "playwright test tests/visual-regression.spec.ts",
+    "test:comparison": "playwright test tests/comparison.spec.ts"
+  },
+  "dependencies": {
+    "@astrojs/mdx": "^4.3.13",
+    "@astrojs/sitemap": "^3.7.0",
+    "@lucide/astro": "^0.575.0",
+    "astro": "^5.17.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@types/node": "^25.3.2",
+    "playwright": "^1.58.2",
+    "tsx": "^4.21.0"
+  }
+}
