@@ -1,7 +1,7 @@
 import { defineCollection, z } from 'astro:content';
 
 const contentCollection = defineCollection({
-  type: 'content',
+  type: 'mdx',
   schema: z.object({
     title: z.string(),
     description: z.string().optional(),
